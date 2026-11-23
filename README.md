@@ -30,7 +30,7 @@ npm run preview   # xem thử bản build
 - Output location: `dist`
 - Build command: `npm run build`
 
-File `staticwebapp.config.json` (có ở thư mục gốc và trong `public/` nên được chép vào `dist/`) đã cấu hình chuyển mọi route về `index.html`.
+File `public/staticwebapp.config.json` (được tự chép vào `dist/` khi build) đã cấu hình chuyển mọi route về `index.html`.
 
 ## Thử các tính năng
 
