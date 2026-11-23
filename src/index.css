@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Token màu theo theme – dạng "R G B" để dùng được với độ trong suốt của Tailwind */
+  :root {
+    color-scheme: light;
+    --surface: 247 247 249;
+    --card: 255 255 255;
+    --line: 236 236 240;
+    --ink: 31 31 36;
+    --ink-muted: 107 107 118;
+    --ink-subtle: 154 154 165;
+    --brand-soft: 253 242 248;
+    --brand-softer: 252 228 241;
+    --brand-line: 248 198 224;
+    --brand-fg: 138 0 84;
+    --brand-accent: 165 0 100;
+  }
+  .dark {
+    color-scheme: dark;
+    --surface: 18 17 22;
+    --card: 30 28 36;
+    --line: 52 49 60;
+    --ink: 236 234 240;
+    --ink-muted: 168 164 178;
+    --ink-subtle: 120 116 130;
+    --brand-soft: 58 18 44;
+    --brand-softer: 78 22 58;
+    --brand-line: 110 32 80;
+    --brand-fg: 248 160 208;
+    --brand-accent: 240 106 180;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-surface font-sans text-ink antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+    transition: background-color 0.2s;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
