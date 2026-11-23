@@ -1,3 +1,5 @@
+import type { Contact, Transaction, UserProfile } from './models';
+
 export type Role = 'user' | 'assistant';
 
 export interface AlertAction {
@@ -30,24 +32,30 @@ export interface ChatMessage {
 
 export type MockIntent = 'spending' | 'record' | 'enough' | 'receipt' | 'image' | 'greeting' | 'fallback';
 
-export interface Persona {
-  id: string;
-  name: string;
-  age: number;
-  job: string;
+/** Tài khoản mẫu = dữ liệu (theo mô hình DynamoDB) + phần hiển thị/giọng trả lời mock. */
+export interface DemoAccount {
+  userId: string;
   /** Chữ cái hiển thị trong avatar */
   initial: string;
   /** Lớp Tailwind cho nền avatar */
   avatarClass: string;
-  balance: number;
-  /** Ngày nhận lương/trợ cấp trong tháng (1–31) */
-  payday: number;
+  /** Nhãn cho ngày nhận tiền, ví dụ "Ngày nhận lương" */
   paydayLabel: string;
-  spentThisMonth: number;
   /** Lời chào trên màn hình trống */
   greeting: string;
   /** Câu gợi ý riêng cho tài khoản */
   suggestions: string[];
-  /** Câu trả lời mock theo ý định – mỗi ý định có vài biến thể */
+  /**
+   * Câu trả lời mock theo ý định. Có thể chứa chỗ trống được điền từ dữ liệu:
+   * {balance} {spent} {spentPct} {days} {perDay} {topList}
+   */
   replies: Record<MockIntent, string[]>;
+  /** Cách viết đơn vị tiền khi điền vào câu trả lời: "đ" hoặc "đồng" */
+  moneyUnit: 'đ' | 'đồng';
+  profile: UserProfile;
+  contacts: Contact[];
+  /** Giao dịch, sắp xếp từ mới tới cũ */
+  transactions: Transaction[];
 }
+
+export type { Contact, Transaction, UserProfile } from './models';

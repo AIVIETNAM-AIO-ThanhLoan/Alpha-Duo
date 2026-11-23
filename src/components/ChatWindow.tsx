@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { APP_CONFIG } from '../config';
-import type { AlertAction, ChatMessage, Persona } from '../types';
+import type { AlertAction, ChatMessage, DemoAccount } from '../types';
 import { AssistantAvatar } from './Avatar';
 import MessageBubble from './MessageBubble';
 import TypingIndicator from './TypingIndicator';
 import { CloseIcon, SparkleIcon } from './icons';
 
 interface Props {
-  persona: Persona;
+  persona: DemoAccount;
   messages: ChatMessage[];
   isTyping: boolean;
   onAlertAction: (messageId: string, action: AlertAction) => void;
@@ -55,7 +55,7 @@ export default function ChatWindow({ persona, messages, isTyping, onAlertAction 
   );
 }
 
-function Welcome({ persona }: { persona: Persona }) {
+function Welcome({ persona }: { persona: DemoAccount }) {
   return (
     <div className="flex h-full animate-fade-up flex-col items-center justify-center px-4 text-center">
       <div className="relative">

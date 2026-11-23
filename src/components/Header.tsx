@@ -1,11 +1,11 @@
 import { APP_CONFIG } from '../config';
-import type { Persona } from '../types';
+import type { DemoAccount } from '../types';
 import { AssistantAvatar, PersonaAvatar } from './Avatar';
 import type { Theme } from '../hooks/useTheme';
 import { ChevronDownIcon, MoonIcon, PlusIcon, SunIcon } from './icons';
 
 interface Props {
-  persona: Persona;
+  persona: DemoAccount;
   isTyping: boolean;
   theme: Theme;
   onToggleTheme: () => void;
@@ -39,7 +39,7 @@ export default function Header({ persona, isTyping, theme, onToggleTheme, onOpen
         type="button"
         onClick={onOpenPersonaPicker}
         className="flex items-center gap-1 rounded-full bg-white/15 py-1 pl-1 pr-2 transition hover:bg-white/25 active:scale-95"
-        aria-label={`Tài khoản: ${persona.name}. Bấm để đổi tài khoản mẫu`}
+        aria-label={`Tài khoản: ${persona.profile.displayName}. Bấm để đổi tài khoản mẫu`}
       >
         <PersonaAvatar initial={persona.initial} className={`${persona.avatarClass} ring-2 ring-white/60`} size={28} />
         <ChevronDownIcon width={16} height={16} />

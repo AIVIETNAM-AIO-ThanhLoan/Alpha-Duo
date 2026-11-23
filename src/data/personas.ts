@@ -1,117 +1,246 @@
-import type { Persona } from '../types';
+/**
+ * 3 tài khoản mẫu (dữ liệu giả). Mỗi tài khoản gồm:
+ * - Hồ sơ, người nhận, giao dịch theo mô hình DynamoDB (src/types/models.ts)
+ * - Phần giao diện: avatar, lời chào, câu gợi ý, câu trả lời mock với giọng riêng
+ *
+ * Giao dịch được sinh tự động (~30 giao dịch / 6 tuần) bởi `buildAccount` từ các mẫu bên dưới.
+ * Câu trả lời mock có chỗ trống {balance} {spent} {spentPct} {days} {perDay} {topList}
+ * được điền từ dữ liệu giao dịch.
+ */
+import type { DemoAccount } from '../types';
+import { buildAccount, type AccountSeed } from './generate';
 
-export const PERSONAS: Persona[] = [
+const SUGGESTIONS = ['Tháng này tôi tiêu bao nhiêu?', 'Ghi giúp: cafe 35k', 'Còn đủ tiền tới lương không?', 'Đọc hoá đơn giúp tôi'];
+
+export const ACCOUNT_SEEDS: AccountSeed[] = [
+  // ---------------------------------------------------------------- Minh
   {
-    id: 'minh',
-    name: 'Minh',
-    age: 20,
-    job: 'Sinh viên',
-    initial: 'M',
-    avatarClass: 'bg-sky-500',
-    balance: 1_850_000,
-    payday: 10,
-    paydayLabel: 'Nhận trợ cấp',
-    spentThisMonth: 2_340_000,
-    greeting:
-      'Yo Minh! 👋 Mình là trợ lý ví của bạn nè. Hỏi mình chi tiêu tháng này, ghi khoản mới hay chụp bill gửi mình đọc giùm cũng đc luôn 😎',
-    suggestions: ['Tháng này tôi tiêu bao nhiêu?', 'Ghi giúp: cafe 35k', 'Còn đủ tiền tới lương không?', 'Đọc hoá đơn giúp tôi'],
-    replies: {
-      spending: [
-        'Tháng này bạn đã chi **2.340.000đ** rồi đó 😅\n\nTop khoản chi:\n- **Ăn uống:** 1.120.000đ 🍜\n- **Trà sữa/cafe:** 480.000đ 🧋\n- **Đi lại:** 310.000đ 🛵\n- **Khác:** 430.000đ\n\nTrà sữa hơi căng nha bro, thử giảm 2 ly/tuần xem sao 😉',
-      ],
-      record: [
-        'Okela, đã ghi **cafe 35.000đ** vào mục *Ăn uống* ☕✅\n\nHôm nay bạn tiêu tổng cộng 120k rồi nha, vẫn trong hạn mức 👍',
-      ],
-      enough: [
-        'Còn **1.850.000đ**, 12 ngày nữa mới có trợ cấp 🤔\n\nTức là mỗi ngày tiêu tối đa khoảng **154k** thôi nha. Hơi sát á, bớt order đồ ăn đêm là ổn liền 🙏',
-      ],
-      receipt: [
-        'Ok gửi mình ảnh hoá đơn đi, bấm nút 📎 bên trái ô chat để chọn ảnh hoặc chụp luôn nha 📸',
-      ],
-      image: [
-        'Đã nhận ảnh rồi nè 📸 (bản demo nên mình đọc giả lập thôi nha)\n\n- **Cửa hàng:** Quán Trà Chiều\n- **Tổng:** 65.000đ\n- **Mục:** Ăn uống 🧋\n\nMình ghi luôn vô sổ nha? 😄',
-      ],
-      greeting: ['Hello hello 👋 Cần gì cứ hỏi mình nha!'],
-      fallback: [
-        'Hmm mình chưa hiểu lắm 😅 Bạn thử hỏi kiểu "tháng này tiêu bao nhiêu" hay "ghi giúp: cơm 40k" xem!',
-        'Đây là bản demo nên mình trả lời giả lập thôi nè 🤖 Bấm mấy gợi ý bên dưới thử đi!',
-      ],
+    ui: {
+      userId: 'demo-minh',
+      initial: 'M',
+      avatarClass: 'bg-sky-500',
+      paydayLabel: 'Nhận trợ cấp',
+      moneyUnit: 'đ',
+      greeting:
+        'Yo Minh! 👋 Mình là trợ lý ví của bạn nè. Hỏi mình chi tiêu tháng này, ghi khoản mới hay chụp bill gửi mình đọc giùm cũng đc luôn 😎',
+      suggestions: SUGGESTIONS,
+      replies: {
+        spending: [
+          'Tháng này bạn đã chi **{spent}** rồi đó 😅\n\nTop khoản chi:\n{topList}\n\nNhớ chừa lại chút để cuối tháng không phải ăn mì gói nha 😉',
+        ],
+        record: ['Okela, đã ghi **cafe 35.000đ** vào mục *Ăn uống* ☕✅\n\nVẫn trong hạn mức nha 👍'],
+        enough: [
+          'Còn **{balance}**, {days} ngày nữa mới có trợ cấp 🤔\n\nTức là mỗi ngày tiêu tối đa khoảng **{perDay}** thôi nha. Bớt order đồ ăn đêm là ổn liền 🙏',
+        ],
+        receipt: ['Ok gửi mình ảnh hoá đơn đi, bấm nút 📎 bên trái ô chat để chọn ảnh hoặc chụp luôn nha 📸'],
+        image: [
+          'Đã nhận ảnh rồi nè 📸 (bản demo nên mình đọc giả lập thôi nha)\n\n- **Cửa hàng:** Quán Trà Chiều\n- **Tổng:** 65.000đ\n- **Mục:** Ăn uống 🧋\n\nMình ghi luôn vô sổ nha? 😄',
+        ],
+        greeting: ['Hello hello 👋 Cần gì cứ hỏi mình nha!'],
+        fallback: [
+          'Hmm mình chưa hiểu lắm 😅 Bạn thử hỏi kiểu "tháng này tiêu bao nhiêu" hay "ghi giúp: cơm 40k" xem!',
+          'Đây là bản demo nên mình trả lời giả lập thôi nè 🤖 Bấm mấy gợi ý bên dưới thử đi!',
+        ],
+      },
     },
+    openingBalance: 1_800_000,
+    profile: {
+      displayName: 'Minh',
+      age: 20,
+      occupation: 'Sinh viên',
+      payday: 10,
+      monthlyIncome: 3_500_000,
+      isDemo: true,
+      writingStyle: {
+        tone: 'casual',
+        addressing: 'mình - bạn',
+        usesEmoji: true,
+        usesAbbreviations: true,
+        avgMessageLength: 35,
+        typicalPhrases: ['ok nha', 'đc ko', 'hic', 'tháng này cháy túi r'],
+      },
+      recentMood: 'hào hứng',
+    },
+    activeHours: [8, 23],
+    income: { merchant: 'Bố mẹ chuyển', note: 'Trợ cấp hằng tháng', contactId: 'c_minh_me' },
+    contacts: [
+      { contactId: 'c_minh_me', name: 'Nguyễn Thị Mai', accountNumber: '1902345678', bankName: 'Ngân hàng Hoa Sen', relation: 'mẹ', isTrusted: true },
+      { contactId: 'c_minh_tuan', name: 'Trần Minh Tuấn', accountNumber: '0451239876', bankName: 'Ngân hàng Trúc Xanh', relation: 'bạn cùng phòng', isTrusted: true },
+      { contactId: 'c_minh_shop', name: 'Shop Áo Thun Online', accountNumber: '8800112233', bankName: 'Ngân hàng Mai Vàng', relation: 'người bán online', isTrusted: false },
+    ],
+    fixed: [
+      { daysAgo: 6, hour: 20, type: 'transfer', amount: 1_200_000, category: 'bills', contactId: 'c_minh_tuan', note: 'Tiền phòng tháng này' },
+      { daysAgo: 36, hour: 21, type: 'transfer', amount: 1_200_000, category: 'bills', contactId: 'c_minh_tuan', note: 'Tiền phòng tháng trước' },
+      { daysAgo: 15, hour: 22, type: 'transfer', amount: 189_000, category: 'shopping', contactId: 'c_minh_shop', note: 'Áo thun' },
+      { daysAgo: 2, hour: 23, type: 'transfer', amount: 450_000, category: 'shopping', contactId: 'c_minh_shop', note: 'Đặt cọc giày', status: 'pending_review' },
+    ],
+    templates: [
+      { category: 'food', merchants: ['Quán cơm tấm Cô Ba', 'Bánh mì Góc Phố', 'Căng tin trường', 'Bún bò Dì Năm'], min: 25_000, max: 55_000, weight: 6 },
+      { category: 'food', merchants: ['Quán Trà Chiều', 'Cafe Sân Thượng'], min: 25_000, max: 55_000, weight: 4, note: 'Trà sữa / cafe' },
+      { category: 'transport', merchants: ['Xe ôm công nghệ', 'Cây xăng'], min: 15_000, max: 50_000, weight: 3 },
+      { category: 'entertainment', merchants: ['Rạp phim Ánh Sao', 'Nạp game'], min: 50_000, max: 150_000, weight: 2 },
+      { category: 'shopping', merchants: ['Nhà sách Trí Tuệ', 'Cửa hàng tiện lợi 24h'], min: 30_000, max: 200_000, weight: 2 },
+      { category: 'other', merchants: ['Tiệm photo Thành Đạt'], min: 5_000, max: 30_000, weight: 1, note: 'In tài liệu' },
+    ],
+    randomCount: 24,
   },
+
+  // ---------------------------------------------------------------- Lan
   {
-    id: 'lan',
-    name: 'Lan',
-    age: 30,
-    job: 'Nhân viên văn phòng',
-    initial: 'L',
-    avatarClass: 'bg-emerald-500',
-    balance: 12_400_000,
-    payday: 5,
-    paydayLabel: 'Ngày nhận lương',
-    spentThisMonth: 9_750_000,
-    greeting:
-      'Chào Lan. Tôi có thể tổng hợp chi tiêu, ghi khoản chi mới và đọc hoá đơn giúp bạn. Bạn cần gì?',
-    suggestions: ['Tháng này tôi tiêu bao nhiêu?', 'Ghi giúp: cafe 35k', 'Còn đủ tiền tới lương không?', 'Đọc hoá đơn giúp tôi'],
-    replies: {
-      spending: [
-        'Chi tiêu tháng này: **9.750.000đ** (≈ 65% thu nhập).\n\n- **Nhà ở:** 4.500.000đ\n- **Ăn uống:** 2.800.000đ\n- **Đi lại:** 950.000đ\n- **Mua sắm:** 1.500.000đ\n\nMua sắm tăng 20% so với tháng trước.',
-      ],
-      record: ['Đã ghi: **Cafe – 35.000đ** (Ăn uống). Tổng chi hôm nay: 185.000đ.'],
-      enough: [
-        'Số dư: **12.400.000đ**. Còn 12 ngày tới ngày lương.\n\nNgân sách an toàn: **~1.030.000đ/ngày**. Bạn đủ chi, kể cả khoản điện nước dự kiến 1.200.000đ.',
-      ],
-      receipt: ['Bạn gửi ảnh hoá đơn bằng nút đính kèm (📎) cạnh ô nhập nhé.'],
-      image: [
-        'Kết quả đọc hoá đơn (giả lập):\n\n- **Cửa hàng:** Siêu thị Xanh\n- **Tổng:** 486.000đ\n- **Mục:** Đi chợ\n\nXác nhận ghi khoản này?',
-      ],
-      greeting: ['Chào bạn. Tôi có thể giúp gì?'],
-      fallback: [
-        'Đây là bản demo, câu trả lời đang được giả lập. Bạn thử các gợi ý bên dưới nhé.',
-        'Tôi chưa rõ yêu cầu. Bạn có thể hỏi về chi tiêu, số dư hoặc ghi một khoản chi.',
-      ],
+    ui: {
+      userId: 'demo-lan',
+      initial: 'L',
+      avatarClass: 'bg-emerald-500',
+      paydayLabel: 'Ngày nhận lương',
+      moneyUnit: 'đ',
+      greeting: 'Chào Lan. Tôi có thể tổng hợp chi tiêu, ghi khoản chi mới và đọc hoá đơn giúp bạn. Bạn cần gì?',
+      suggestions: SUGGESTIONS,
+      replies: {
+        spending: ['Chi tiêu tháng này: **{spent}** (≈ {spentPct}% thu nhập).\n\n{topList}'],
+        record: ['Đã ghi: **Cafe – 35.000đ** (Ăn uống).'],
+        enough: [
+          'Số dư: **{balance}**. Còn {days} ngày tới ngày lương.\n\nNgân sách an toàn: **~{perDay}/ngày**.',
+        ],
+        receipt: ['Bạn gửi ảnh hoá đơn bằng nút đính kèm (📎) cạnh ô nhập nhé.'],
+        image: [
+          'Kết quả đọc hoá đơn (giả lập):\n\n- **Cửa hàng:** Siêu thị Xanh\n- **Tổng:** 486.000đ\n- **Mục:** Ăn uống\n\nXác nhận ghi khoản này?',
+        ],
+        greeting: ['Chào bạn. Tôi có thể giúp gì?'],
+        fallback: [
+          'Đây là bản demo, câu trả lời đang được giả lập. Bạn thử các gợi ý bên dưới nhé.',
+          'Tôi chưa rõ yêu cầu. Bạn có thể hỏi về chi tiêu, số dư hoặc ghi một khoản chi.',
+        ],
+      },
     },
+    openingBalance: 9_000_000,
+    profile: {
+      displayName: 'Lan',
+      age: 30,
+      occupation: 'Nhân viên văn phòng',
+      payday: 5,
+      monthlyIncome: 18_000_000,
+      isDemo: true,
+      writingStyle: {
+        tone: 'neutral',
+        addressing: 'tôi - bạn',
+        usesEmoji: false,
+        usesAbbreviations: false,
+        avgMessageLength: 50,
+        typicalPhrases: ['Cho tôi xem', 'Tổng bao nhiêu?', 'Ghi giúp'],
+      },
+      recentMood: 'bình thường',
+    },
+    activeHours: [7, 22],
+    income: { merchant: 'Công ty TNHH Bình Minh', note: 'Lương tháng' },
+    contacts: [
+      { contactId: 'c_lan_chunha', name: 'Lê Văn Tư', accountNumber: '3301456789', bankName: 'Ngân hàng Hoa Sen', relation: 'chủ nhà', isTrusted: true },
+      { contactId: 'c_lan_me', name: 'Phạm Thị Hoa', accountNumber: '0712345098', bankName: 'Ngân hàng Sông Lam', relation: 'mẹ', isTrusted: true },
+      { contactId: 'c_lan_huong', name: 'Đỗ Thu Hương', accountNumber: '5566778899', bankName: 'Ngân hàng Trúc Xanh', relation: 'đồng nghiệp', isTrusted: false },
+    ],
+    fixed: [
+      { daysAgo: 4, hour: 9, type: 'transfer', amount: 5_000_000, category: 'bills', contactId: 'c_lan_chunha', note: 'Tiền nhà' },
+      { daysAgo: 34, hour: 9, type: 'transfer', amount: 5_000_000, category: 'bills', contactId: 'c_lan_chunha', note: 'Tiền nhà' },
+      { daysAgo: 3, hour: 20, type: 'transfer', amount: 2_000_000, category: 'family', contactId: 'c_lan_me', note: 'Gửi mẹ' },
+      { daysAgo: 33, hour: 20, type: 'transfer', amount: 2_000_000, category: 'family', contactId: 'c_lan_me', note: 'Gửi mẹ' },
+      { daysAgo: 18, hour: 19, type: 'expense', amount: 620_000, category: 'bills', merchant: 'Tiền điện', note: 'Hoá đơn điện' },
+      { daysAgo: 20, hour: 19, type: 'expense', amount: 220_000, category: 'bills', merchant: 'Nhà mạng Internet', note: 'Cước internet' },
+      { daysAgo: 9, hour: 12, type: 'transfer', amount: 150_000, category: 'food', contactId: 'c_lan_huong', note: 'Góp tiền ăn trưa nhóm' },
+    ],
+    templates: [
+      { category: 'food', merchants: ['Cơm văn phòng Hạnh Phúc', 'Phở Gánh', 'Siêu thị Xanh', 'Quán Trà Chiều'], min: 35_000, max: 180_000, weight: 6 },
+      { category: 'transport', merchants: ['Xe ôm công nghệ', 'Taxi công nghệ'], min: 20_000, max: 90_000, weight: 3 },
+      { category: 'shopping', merchants: ['Cửa hàng thời trang Mây', 'Sàn thương mại điện tử'], min: 150_000, max: 900_000, weight: 2 },
+      { category: 'entertainment', merchants: ['Rạp phim Ánh Sao', 'Phòng tập Yoga Sen'], min: 100_000, max: 350_000, weight: 1 },
+      { category: 'health', merchants: ['Nhà thuốc An Tâm'], min: 60_000, max: 300_000, weight: 1 },
+    ],
+    randomCount: 21,
   },
+
+  // ---------------------------------------------------------------- Cô Hà
   {
-    id: 'ha',
-    name: 'Cô Hà',
-    age: 55,
-    job: 'Nội trợ, buôn bán nhỏ',
-    initial: 'H',
-    avatarClass: 'bg-amber-500',
-    balance: 6_200_000,
-    payday: 1,
-    paydayLabel: 'Ngày nhận lương hưu',
-    spentThisMonth: 4_100_000,
-    greeting:
-      'Con chào cô Hà ạ. Con là trợ lý tài chính của cô. Cô cần con xem giúp tiền chi tiêu, ghi lại khoản mua bán hay đọc hoá đơn thì cô cứ nhắn cho con nhé ạ.',
-    suggestions: ['Tháng này tôi tiêu bao nhiêu?', 'Ghi giúp: cafe 35k', 'Còn đủ tiền tới lương không?', 'Đọc hoá đơn giúp tôi'],
-    replies: {
-      spending: [
-        'Dạ, tháng này cô đã chi tổng cộng **4.100.000 đồng** ạ.\n\nCon tóm tắt giúp cô như sau:\n- **Đi chợ, ăn uống:** 2.200.000 đồng\n- **Điện, nước, internet:** 850.000 đồng\n- **Thuốc men:** 600.000 đồng\n- **Hiếu hỉ:** 450.000 đồng\n\nNhìn chung cô chi tiêu rất hợp lý ạ.',
-      ],
-      record: [
-        'Dạ, con đã ghi lại khoản **cà phê 35.000 đồng** vào mục ăn uống cho cô rồi ạ. Cô cần ghi thêm khoản nào nữa thì cô cứ nhắn con nhé.',
-      ],
-      enough: [
-        'Dạ, hiện tại cô còn **6.200.000 đồng**, và còn khoảng 8 ngày nữa là tới ngày nhận lương hưu ạ.\n\nNhư vậy mỗi ngày cô có thể chi khoảng **775.000 đồng** mà vẫn yên tâm ạ. Cô hoàn toàn đủ tiền tới kỳ lương ạ.',
-      ],
-      receipt: [
-        'Dạ, cô bấm vào nút hình kẹp giấy (📎) ở bên trái ô nhập chữ, rồi chọn "Chụp ảnh" để chụp hoá đơn gửi con nhé ạ.',
-      ],
-      image: [
-        'Dạ, con đã nhận được ảnh của cô ạ. (Đây là bản thử nên con đọc giả lập thôi ạ.)\n\n- **Cửa hàng:** Tạp hoá Bình An\n- **Tổng tiền:** 215.000 đồng\n- **Mục:** Đi chợ\n\nCô có muốn con ghi khoản này vào sổ không ạ?',
-      ],
-      greeting: ['Dạ, con chào cô ạ. Cô cần con giúp gì ạ?'],
-      fallback: [
-        'Dạ, con xin lỗi cô, con chưa hiểu rõ ý cô ạ. Cô có thể bấm vào các câu gợi ý ở phía dưới để con giúp cô nhé ạ.',
-        'Dạ, đây là bản thử nghiệm nên con chỉ trả lời mẫu thôi ạ. Cô thông cảm cho con nhé.',
-      ],
+    ui: {
+      userId: 'demo-ha',
+      initial: 'H',
+      avatarClass: 'bg-amber-500',
+      paydayLabel: 'Ngày nhận lương hưu',
+      moneyUnit: 'đồng',
+      greeting:
+        'Con chào cô Hà ạ. Con là trợ lý tài chính của cô. Cô cần con xem giúp tiền chi tiêu, ghi lại khoản mua bán hay đọc hoá đơn thì cô cứ nhắn cho con nhé ạ.',
+      suggestions: SUGGESTIONS,
+      replies: {
+        spending: [
+          'Dạ, tháng này cô đã chi tổng cộng **{spent}** ạ.\n\nCon tóm tắt giúp cô như sau:\n{topList}\n\nCô cần con xem kỹ khoản nào thì cô cứ hỏi con nhé ạ.',
+        ],
+        record: [
+          'Dạ, con đã ghi lại khoản **cà phê 35.000 đồng** vào mục ăn uống cho cô rồi ạ. Cô cần ghi thêm khoản nào nữa thì cô cứ nhắn con nhé.',
+        ],
+        enough: [
+          'Dạ, hiện tại cô còn **{balance}**, và còn {days} ngày nữa là tới ngày nhận lương hưu ạ.\n\nNhư vậy mỗi ngày cô có thể chi khoảng **{perDay}** mà vẫn yên tâm ạ.',
+        ],
+        receipt: [
+          'Dạ, cô bấm vào nút hình kẹp giấy (📎) ở bên trái ô nhập chữ, rồi chọn "Chụp ảnh" để chụp hoá đơn gửi con nhé ạ.',
+        ],
+        image: [
+          'Dạ, con đã nhận được ảnh của cô ạ. (Đây là bản thử nên con đọc giả lập thôi ạ.)\n\n- **Cửa hàng:** Tạp hoá Bình An\n- **Tổng tiền:** 215.000 đồng\n- **Mục:** Ăn uống\n\nCô có muốn con ghi khoản này vào sổ không ạ?',
+        ],
+        greeting: ['Dạ, con chào cô ạ. Cô cần con giúp gì ạ?'],
+        fallback: [
+          'Dạ, con xin lỗi cô, con chưa hiểu rõ ý cô ạ. Cô có thể bấm vào các câu gợi ý ở phía dưới để con giúp cô nhé ạ.',
+          'Dạ, đây là bản thử nghiệm nên con chỉ trả lời mẫu thôi ạ. Cô thông cảm cho con nhé.',
+        ],
+      },
     },
+    openingBalance: 2_500_000,
+    profile: {
+      displayName: 'Cô Hà',
+      age: 55,
+      occupation: 'Nội trợ, buôn bán nhỏ',
+      payday: 1,
+      monthlyIncome: 6_500_000,
+      isDemo: true,
+      writingStyle: {
+        tone: 'polite',
+        addressing: 'cô - con',
+        usesEmoji: false,
+        usesAbbreviations: false,
+        avgMessageLength: 70,
+        typicalPhrases: ['con ơi', 'cô muốn hỏi', 'cảm ơn con nhé'],
+      },
+      recentMood: 'lo lắng',
+    },
+    activeHours: [6, 20],
+    income: { merchant: 'Bảo hiểm xã hội', note: 'Lương hưu' },
+    contacts: [
+      { contactId: 'c_ha_hung', name: 'Nguyễn Văn Hùng', accountNumber: '2203987654', bankName: 'Ngân hàng Hoa Sen', relation: 'con trai', isTrusted: true },
+      { contactId: 'c_ha_vy', name: 'Nguyễn Thảo Vy', accountNumber: '0918273645', bankName: 'Ngân hàng Sông Lam', relation: 'cháu gái', isTrusted: true },
+      { contactId: 'c_ha_khanh', name: 'Phan Quốc Khánh', accountNumber: '9988776655', bankName: 'Ngân hàng Mai Vàng', relation: 'người lạ, tự xưng nhân viên ngân hàng', isTrusted: false },
+    ],
+    fixed: [
+      { daysAgo: 25, hour: 19, type: 'income', amount: 2_000_000, category: 'income', contactId: 'c_ha_hung', note: 'Con gửi mẹ' },
+      { daysAgo: 12, hour: 10, type: 'transfer', amount: 500_000, category: 'family', contactId: 'c_ha_vy', note: 'Mừng sinh nhật cháu' },
+      { daysAgo: 16, hour: 9, type: 'expense', amount: 780_000, category: 'bills', merchant: 'Tiền điện nước', note: 'Hoá đơn điện nước' },
+      { daysAgo: 1, hour: 15, type: 'transfer', amount: 15_000_000, category: 'other', contactId: 'c_ha_khanh', note: 'Phí xác minh tài khoản', status: 'held' },
+    ],
+    templates: [
+      { category: 'food', merchants: ['Chợ phường', 'Tạp hoá Bình An', 'Siêu thị Xanh'], min: 60_000, max: 350_000, weight: 6, note: 'Đi chợ' },
+      { category: 'health', merchants: ['Nhà thuốc An Tâm', 'Phòng khám Phúc Lành'], min: 50_000, max: 300_000, weight: 2 },
+      { category: 'family', merchants: ['Đám cưới nhà hàng xóm', 'Đám giỗ họ hàng'], min: 200_000, max: 500_000, weight: 1, note: 'Hiếu hỉ' },
+      { category: 'transport', merchants: ['Xe ôm'], min: 20_000, max: 60_000, weight: 1 },
+      { category: 'income', merchants: ['Khách mua hàng'], min: 150_000, max: 600_000, weight: 2, note: 'Bán hàng', type: 'income' },
+    ],
+    randomCount: 23,
   },
 ];
 
-export const DEFAULT_PERSONA_ID = PERSONAS[0].id;
+export function buildDemoAccounts(now = new Date()): DemoAccount[] {
+  return ACCOUNT_SEEDS.map((s) => buildAccount(s, now));
+}
 
-export function getPersona(id: string): Persona {
-  return PERSONAS.find((p) => p.id === id) ?? PERSONAS[0];
+/** Dữ liệu mẫu dùng trong giao diện, sinh một lần khi tải trang. */
+export const DEMO_ACCOUNTS: DemoAccount[] = buildDemoAccounts();
+
+export const DEFAULT_ACCOUNT_ID = DEMO_ACCOUNTS[0].userId;
+
+export function getAccount(userId: string): DemoAccount {
+  return DEMO_ACCOUNTS.find((a) => a.userId === userId) ?? DEMO_ACCOUNTS[0];
 }
