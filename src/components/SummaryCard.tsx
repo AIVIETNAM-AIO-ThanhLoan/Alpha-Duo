@@ -1,12 +1,16 @@
-import { useState } from 'react';
-import type { Persona } from '../types';
-import { daysUntil, formatVND } from '../utils/format';
+import { useMemo, useState } from 'react';
+import type { DemoAccount } from '../types';
+import { getAccountStats } from '../utils/finance';
+import { formatVND } from '../utils/format';
 import { ChevronDownIcon, EyeIcon, EyeOffIcon } from './icons';
 
-export default function SummaryCard({ persona }: { persona: Persona }) {
+export default function SummaryCard({ persona }: { persona: DemoAccount }) {
   const [open, setOpen] = useState(true);
   const [hidden, setHidden] = useState(false);
-  const days = daysUntil(persona.payday);
+  const { profile } = persona;
+  // Số dư và "đã chi tháng này" được tính từ giao dịch mẫu
+  const stats = useMemo(() => getAccountStats(profile, persona.transactions), [profile, persona.transactions]);
+  const days = stats.daysToPayday;
   const mask = (v: string) => (hidden ? '••••••' : v);
 
   return (
@@ -20,7 +24,7 @@ export default function SummaryCard({ persona }: { persona: Persona }) {
             aria-expanded={open}
           >
             <span className="truncate">
-              {persona.name} · {persona.age} tuổi · {persona.job}
+              {profile.displayName} · {profile.age} tuổi · {profile.occupation}
             </span>
             <ChevronDownIcon width={16} height={16} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
           </button>
@@ -36,17 +40,17 @@ export default function SummaryCard({ persona }: { persona: Persona }) {
 
         {open ? (
           <div className="mt-2 grid grid-cols-3 gap-2">
-            <Stat label="Số dư" value={mask(formatVND(persona.balance))} highlight />
-            <Stat label="Đã chi tháng này" value={mask(formatVND(persona.spentThisMonth))} />
+            <Stat label="Số dư" value={mask(formatVND(stats.balance))} highlight />
+            <Stat label="Đã chi tháng này" value={mask(formatVND(stats.spentThisMonth))} />
             <Stat
               label={persona.paydayLabel}
-              value={`Ngày ${persona.payday}`}
+              value={`Ngày ${profile.payday}`}
               sub={days === 0 ? 'Hôm nay 🎉' : `Còn ${days} ngày`}
             />
           </div>
         ) : (
           <p className="mt-1 text-sm">
-            Số dư <span className="font-bold text-brand-accent">{mask(formatVND(persona.balance))}</span>
+            Số dư <span className="font-bold text-brand-accent">{mask(formatVND(stats.balance))}</span>
           </p>
         )}
       </div>

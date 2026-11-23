@@ -7,7 +7,7 @@ import PhoneFrame from './components/PhoneFrame';
 import SuggestionChips from './components/SuggestionChips';
 import SummaryCard from './components/SummaryCard';
 import { APP_CONFIG } from './config';
-import { DEFAULT_PERSONA_ID, getPersona } from './data/personas';
+import { DEFAULT_ACCOUNT_ID, getAccount } from './data/personas';
 import { useTheme } from './hooks/useTheme';
 import { sendMessage } from './services/chatService';
 import type { AlertAction, AlertData, ChatMessage } from './types';
@@ -29,7 +29,7 @@ const DEMO_ALERT: AlertData = {
 export default function App() {
   const [personaId, setPersonaId] = useState(() => {
     const saved = loadPersonaId();
-    return saved ? getPersona(saved).id : DEFAULT_PERSONA_ID;
+    return saved ? getAccount(saved).userId : DEFAULT_ACCOUNT_ID;
   });
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadHistory(personaId));
   const [isTyping, setIsTyping] = useState(false);
@@ -38,7 +38,7 @@ export default function App() {
   /** Mỗi lần reset/đổi tài khoản tăng lên để bỏ qua câu trả lời đến muộn. */
   const sessionRef = useRef(0);
 
-  const persona = getPersona(personaId);
+  const persona = getAccount(personaId);
 
   useEffect(() => saveHistory(personaId, messages), [personaId, messages]);
   useEffect(() => savePersonaId(personaId), [personaId]);
@@ -103,7 +103,7 @@ export default function App() {
   return (
     <PhoneFrame>
       <Header persona={persona} isTyping={isTyping} theme={theme} onToggleTheme={toggleTheme} onOpenPersonaPicker={() => setPickerOpen(true)} onNewChat={() => resetChat(personaId)} />
-      <SummaryCard key={persona.id} persona={persona} />
+      <SummaryCard key={persona.userId} persona={persona} />
       <ChatWindow persona={persona} messages={messages} isTyping={isTyping} onAlertAction={handleAlertAction} />
       <div className="bg-surface">
         <SuggestionChips suggestions={persona.suggestions} disabled={isTyping} onPick={(s) => send(s)} />

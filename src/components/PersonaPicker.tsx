@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { PERSONAS } from '../data/personas';
+import { DEMO_ACCOUNTS } from '../data/personas';
 import { formatVND } from '../utils/format';
 import { PersonaAvatar } from './Avatar';
 import { CheckIcon } from './icons';
@@ -34,23 +34,24 @@ export default function PersonaPicker({ open, currentId, onSelect, onClose }: Pr
         <h3 className="text-base font-bold text-ink">Chọn tài khoản mẫu</h3>
         <p className="mb-3 text-xs text-ink-muted">Đổi tài khoản sẽ bắt đầu cuộc trò chuyện mới.</p>
         <ul className="space-y-2">
-          {PERSONAS.map((p) => {
-            const active = p.id === currentId;
+          {DEMO_ACCOUNTS.map((a) => {
+            const p = a.profile;
+            const active = a.userId === currentId;
             return (
-              <li key={p.id}>
+              <li key={a.userId}>
                 <button
                   type="button"
-                  onClick={() => onSelect(p.id)}
+                  onClick={() => onSelect(a.userId)}
                   className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition active:scale-[0.99] ${
                     active ? 'border-brand-500 bg-brand-soft' : 'border-line hover:bg-surface'
                   }`}
                 >
-                  <PersonaAvatar initial={p.initial} className={p.avatarClass} size={44} />
+                  <PersonaAvatar initial={a.initial} className={a.avatarClass} size={44} />
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-ink">
-                      {p.name} <span className="font-normal text-ink-muted">· {p.age} tuổi</span>
+                      {p.displayName} <span className="font-normal text-ink-muted">· {p.age} tuổi</span>
                     </p>
-                    <p className="truncate text-xs text-ink-muted">{p.job}</p>
+                    <p className="truncate text-xs text-ink-muted">{p.occupation}</p>
                     <p className="text-xs text-ink-muted">
                       Số dư <span className="font-semibold text-brand-accent">{formatVND(p.balance)}</span>
                     </p>
