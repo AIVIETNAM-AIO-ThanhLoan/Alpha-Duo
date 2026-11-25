@@ -76,8 +76,7 @@ function normalize(text: string) {
 function detectIntent(text: string): MockIntent {
   const t = normalize(text);
   if (/phai tra|phai dong|sap den han|tuan nay/.test(t)) return 'upcoming';
-  if (/ghi|them khoan|\d+\s*k\b|\d{4,}/.test(t)) return 'record';
-  if (/du tien|toi luong|con du|so du|con bao nhieu/.test(t)) return 'enough';
+  if (/du tien|toi luong|con du|so du|con bao nhieu|het tien/.test(t)) return 'enough';
   if (/tieu|chi tieu|da chi|bao nhieu/.test(t)) return 'spending';
   if (/^(chao|hi|hello|xin chao|alo)/.test(t)) return 'greeting';
   return 'fallback';

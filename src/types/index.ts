@@ -28,7 +28,7 @@ export interface ChatMessage {
   resolved?: boolean;
 }
 
-export type MockIntent = 'spending' | 'record' | 'enough' | 'upcoming' | 'greeting' | 'fallback';
+export type MockIntent = 'spending' | 'enough' | 'upcoming' | 'greeting' | 'fallback';
 
 /** Nguồn dữ liệu đang hiển thị: backend thật hay dữ liệu thử ở máy. */
 export type DataSource = 'api' | 'mock';

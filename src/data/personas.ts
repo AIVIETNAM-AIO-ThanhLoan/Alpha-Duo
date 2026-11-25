@@ -10,7 +10,7 @@
 import type { DemoAccount } from '../types';
 import { buildAccount, type AccountSeed } from './generate';
 
-const SUGGESTIONS = ['Còn đủ tiền tới lương không?', 'Tuần này phải trả gì?', 'Tháng này tôi tiêu bao nhiêu?', 'Ghi giúp: cafe 35k'];
+const SUGGESTIONS = ['Còn đủ tiền tới lương không?', 'Tuần này phải trả gì?', 'Tháng này tôi tiêu bao nhiêu?', 'Bao giờ mình hết tiền?'];
 
 export const ACCOUNT_SEEDS: AccountSeed[] = [
   // ---------------------------------------------------------------- Minh
@@ -28,14 +28,13 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
         spending: [
           'Tháng này bạn đã chi **{spent}** rồi đó 😅\n\nTop khoản chi:\n{topList}\n\nNhớ chừa lại chút để cuối tháng không phải ăn mì gói nha 😉',
         ],
-        record: ['Okela, đã ghi **cafe 35.000đ** vào mục *Ăn uống* ☕✅\n\nVẫn trong hạn mức nha 👍'],
         enough: [
           'Còn **{balance}**, {days} ngày nữa mới có trợ cấp 🤔\n\nTức là mỗi ngày tiêu tối đa khoảng **{perDay}** thôi nha. Bớt order đồ ăn đêm là ổn liền 🙏',
         ],
         upcoming: ['Lịch trả tiền tuần này mình phải hỏi máy chủ mới chắc được 🙏 Đang ở bản thử nên chưa xem được nha, chờ xíu xíu!'],
         greeting: ['Hello hello 👋 Cần gì cứ hỏi mình nha!'],
         fallback: [
-          'Hmm mình chưa hiểu lắm 😅 Bạn thử hỏi kiểu "tháng này tiêu bao nhiêu" hay "ghi giúp: cơm 40k" xem!',
+          'Hmm mình chưa hiểu lắm 😅 Bạn thử hỏi kiểu "tháng này tiêu bao nhiêu" hay "tuần này phải trả gì" xem!',
           'Đây là bản demo nên mình trả lời giả lập thôi nè 🤖 Bấm mấy gợi ý bên dưới thử đi!',
         ],
       },
@@ -94,7 +93,6 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
       suggestions: SUGGESTIONS,
       replies: {
         spending: ['Chi tiêu tháng này: **{spent}** (≈ {spentPct}% thu nhập).\n\n{topList}'],
-        record: ['Đã ghi: **Cafe – 35.000đ** (Ăn uống).'],
         enough: [
           'Số dư: **{balance}**. Còn {days} ngày tới ngày lương.\n\nNgân sách an toàn: **~{perDay}/ngày**.',
         ],
@@ -120,7 +118,7 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
         usesEmoji: false,
         usesAbbreviations: false,
         avgMessageLength: 50,
-        typicalPhrases: ['Cho tôi xem', 'Tổng bao nhiêu?', 'Ghi giúp'],
+        typicalPhrases: ['Cho tôi xem', 'Tổng bao nhiêu?', 'Nhắc tôi'],
       },
       recentMood: 'bình thường',
     },
@@ -164,9 +162,6 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
       replies: {
         spending: [
           'Dạ, tháng này cô đã chi tổng cộng **{spent}** ạ.\n\nCon tóm tắt giúp cô như sau:\n{topList}\n\nCô cần con xem kỹ khoản nào thì cô cứ hỏi con nhé ạ.',
-        ],
-        record: [
-          'Dạ, con đã ghi lại khoản **cà phê 35.000 đồng** vào mục ăn uống cho cô rồi ạ. Cô cần ghi thêm khoản nào nữa thì cô cứ nhắn con nhé.',
         ],
         enough: [
           'Dạ, hiện tại cô còn **{balance}**, và còn {days} ngày nữa là tới ngày nhận lương hưu ạ.\n\nNhư vậy mỗi ngày cô có thể chi khoảng **{perDay}** mà vẫn yên tâm ạ.',
