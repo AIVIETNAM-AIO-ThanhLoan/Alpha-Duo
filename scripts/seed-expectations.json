@@ -1,0 +1,171 @@
+{
+  "today": "2026-11-25",
+  "formulaVersion": 1,
+  "users": {
+    "minh": {
+      "openingBalance": 2952499,
+      "balance": 272499,
+      "dailyVariable": 77857,
+      "nextPayday": "2026-12-05",
+      "runOutDate": "2026-11-29",
+      "shortfallAtPayday": -2406071,
+      "upcoming": [
+        {
+          "recurId": "fuel",
+          "name": "Xăng xe",
+          "dueDate": "2026-11-30",
+          "amount": 100000
+        }
+      ],
+      "questions": [
+        {
+          "question": "Còn đủ tiền tới lương không?",
+          "answer": {
+            "enough": false,
+            "runOutDate": "2026-11-29",
+            "nextPayday": "2026-12-05",
+            "shortfallAtPayday": -2406071
+          }
+        },
+        {
+          "question": "Tuần này phải trả gì?",
+          "answer": {
+            "items": [
+              {
+                "recurId": "fuel",
+                "name": "Xăng xe",
+                "dueDate": "2026-11-30",
+                "amount": 100000
+              }
+            ],
+            "total": 100000
+          }
+        },
+        {
+          "question": "Tháng này tôi tiêu bao nhiêu?",
+          "answer": {
+            "spentThisMonth": 3842000
+          }
+        }
+      ]
+    },
+    "lan": {
+      "openingBalance": 22846775,
+      "balance": 13901775,
+      "dailyVariable": 366785,
+      "nextPayday": "2026-12-10",
+      "runOutDate": null,
+      "shortfallAtPayday": 2000000,
+      "upcoming": [
+        {
+          "recurId": "gym",
+          "name": "Phòng gym",
+          "dueDate": "2026-12-01",
+          "amount": 400000
+        }
+      ],
+      "questions": [
+        {
+          "question": "Còn đủ tiền tới lương không?",
+          "answer": {
+            "enough": true,
+            "runOutDate": null,
+            "nextPayday": "2026-12-10",
+            "shortfallAtPayday": 2000000
+          }
+        },
+        {
+          "question": "Tuần này phải trả gì?",
+          "answer": {
+            "items": [
+              {
+                "recurId": "gym",
+                "name": "Phòng gym",
+                "dueDate": "2026-12-01",
+                "amount": 400000
+              }
+            ],
+            "total": 400000
+          }
+        },
+        {
+          "question": "Tháng này tôi tiêu bao nhiêu?",
+          "answer": {
+            "spentThisMonth": 16808000
+          }
+        }
+      ]
+    },
+    "co-ha": {
+      "openingBalance": 5646780,
+      "balance": 3691780,
+      "dailyVariable": 84178,
+      "nextPayday": "2026-12-05",
+      "runOutDate": null,
+      "shortfallAtPayday": 200000,
+      "upcoming": [
+        {
+          "recurId": "medicine",
+          "name": "Thuốc huyết áp",
+          "dueDate": "2026-11-26",
+          "amount": 450000
+        },
+        {
+          "recurId": "market",
+          "name": "Đi chợ",
+          "dueDate": "2026-11-28",
+          "amount": 350000
+        },
+        {
+          "recurId": "tuition",
+          "name": "Gửi cháu học phí",
+          "dueDate": "2026-12-01",
+          "amount": 1500000
+        }
+      ],
+      "questions": [
+        {
+          "question": "Còn đủ tiền tới lương không?",
+          "answer": {
+            "enough": true,
+            "runOutDate": null,
+            "nextPayday": "2026-12-05",
+            "shortfallAtPayday": 200000
+          }
+        },
+        {
+          "question": "Tuần này phải trả gì?",
+          "answer": {
+            "items": [
+              {
+                "recurId": "medicine",
+                "name": "Thuốc huyết áp",
+                "dueDate": "2026-11-26",
+                "amount": 450000
+              },
+              {
+                "recurId": "market",
+                "name": "Đi chợ",
+                "dueDate": "2026-11-28",
+                "amount": 350000
+              },
+              {
+                "recurId": "tuition",
+                "name": "Gửi cháu học phí",
+                "dueDate": "2026-12-01",
+                "amount": 1500000
+              }
+            ],
+            "total": 2300000
+          }
+        },
+        {
+          "question": "Tháng này tôi tiêu bao nhiêu?",
+          "answer": {
+            "spentThisMonth": 5393000
+          }
+        }
+      ]
+    }
+  }
+}
