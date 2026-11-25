@@ -43,7 +43,7 @@ Kiểu TypeScript nằm ở `src/types/models.ts`. Hàm tạo khoá nằm ở `s
 | payday | number | Ngày nhận lương/trợ cấp trong tháng (1–31) |
 | monthlyIncome | number | Thu nhập hằng tháng (đồng) |
 | isDemo | boolean | `true` với tài khoản mẫu |
-| writingStyle | map | Văn phong nhắn tin: `tone` (casual/neutral/polite), `addressing` (cách xưng hô), `usesEmoji`, `usesAbbreviations`, `avgMessageLength`, `typicalPhrases` |
+| writingStyle | map | Văn phong nhắn tin: `tone` (casual/neutral/polite), `addressing` (cách xưng hô, dạng "trợ lý tự xưng - gọi người dùng", ví dụ "con - cô"), `usesEmoji`, `usesAbbreviations`, `avgMessageLength`, `typicalPhrases` |
 | spendingHabits | map | Thói quen chi tiêu: `topCategories`, `avgDailySpend`, `typicalMaxTx`, `activeHours` [giờ bắt đầu, giờ kết thúc] |
 | recentMood | string | Tâm trạng gần nhất, ví dụ "vui", "lo lắng" |
 | moodUpdatedAt | string (ISO) | |
