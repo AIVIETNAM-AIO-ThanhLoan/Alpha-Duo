@@ -129,9 +129,16 @@ src/
 ## Dữ liệu mẫu và DynamoDB
 
 - **Thiết kế bảng.** Bảng `ViBan` dùng single-table design, khoá `PK` + `SK`, chế độ provisioned 5 RCU / 5 WCU. Chi tiết và các truy vấn chính nằm trong [docs/data-model.md](docs/data-model.md).
-- **Dữ liệu tài khoản mẫu.** Mỗi tài khoản trong `src/data/personas.ts` có hồ sơ, 3 người nhận và khoảng 30 giao dịch trong 6 tuần gần nhất. Ngày tháng tính lùi từ hôm nay.
-- **Thẻ tóm tắt và câu trả lời mock** đều tính số liệu (số dư, đã chi tháng này, chi theo danh mục) từ các giao dịch đó, bằng các hàm trong `src/utils/finance.ts`.
-- **Xuất dữ liệu cho DynamoDB.** Chạy `npm run seed:export` để tạo lại `scripts/seed-data.json`. File này chứa cùng dữ liệu ở dạng item DynamoDB, để sau này nạp vào bảng. App hiện **chưa** kết nối DynamoDB.
+- **Dữ liệu mẫu cho DynamoDB.** `scripts/seed-data.json` chứa 3 tài khoản `minh`, `lan`, `co-ha` ở dạng bản ghi DynamoDB. Đáp án kiểm tra nằm trong `scripts/seed-expectations.json`. Hồ sơ, kịch bản và câu hỏi nên thử của từng người: [docs/sample-personas.md](docs/sample-personas.md).
+- **Sinh lại dữ liệu** bằng bộ sinh Python (chỉ dùng thư viện chuẩn):
+
+  ```bash
+  python3.12 -m venv .venv && .venv/bin/pip install ruff pytest   # một lần
+  .venv/bin/python -m scripts.seed [--today YYYY-MM-DD]            # ghi 2 file JSON
+  .venv/bin/python -m pytest scripts -q                            # kiểm tra
+  ```
+
+- **Dữ liệu cho chế độ mock.** Khi chưa có backend, thẻ tóm tắt và câu trả lời mock tính từ dữ liệu sinh ở trình duyệt (`src/data/personas.ts`, `src/utils/finance.ts`). Dữ liệu này **không** trùng số với `scripts/seed-data.json`.
 
 ## Nối AI sau này – những chỗ cần thay
 
