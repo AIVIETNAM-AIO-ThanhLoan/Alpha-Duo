@@ -13,7 +13,7 @@ Hướng sản phẩm: trợ lý cá nhân hoá lịch trình tài chính riêng
 | --- | --- | --- |
 | `src/` giao diện | Loan | Nối `VITE_API_URL`, biểu đồ, thẻ nhắc |
 | `backend/app/prompts/`, phong cách Gen Z, `scenarios.json` | Loan | Gồm cả ca không được đùa |
-| `backend/app/modules/profile`, `log_expense` (ghi chi tiêu bằng chat) | Loan | Tool nhỏ, theo khuôn mẫu |
+| `backend/app/modules/profile` | Loan | Tool nhỏ, theo khuôn mẫu |
 | `backend/app/domain`, `application`, `adapters` | Nhã | Điều phối, registry, an toàn, Bedrock, DynamoDB |
 | `backend/app/modules/runway`, `recurring_expenses`, `reminders` | Nhã | Hàm thuần trong `domain/` kèm test |
 | `template.yaml`, `.github/workflows/`, AWS Budgets, Amplify | Nhã | |
@@ -32,7 +32,7 @@ Mốc cuối giai đoạn: trên bản deploy thật, "còn đủ tiền tới l
 ## Giai đoạn 2: 28/11 đến 30/11
 | Ngày | Nhã | Loan |
 | --- | --- | --- |
-| 28/11 | `reminders` (nhắc khi mở app): handler, test | `log_expense` (ghi chi tiêu bằng chat), thẻ nhắc trên giao diện |
+| 28/11 | `reminders` (nhắc khi mở app): handler, test | Thẻ nhắc trên giao diện |
 | 29/11 | Test chống tiêm lệnh qua tin nhắn; kiểm tra chi phí AWS; **đóng băng tính năng** | `profile` học thói quen; chạy toàn bộ tình huống thử, ghi chi phí; thử trên điện thoại |
 | 30/11 | Sửa lỗi chặn, kiểm tra ngân sách còn đủ cho ban giám khảo | Tài liệu mô tả sản phẩm, video demo; nộp bài |
 
@@ -43,7 +43,7 @@ Mốc cuối giai đoạn: trên bản deploy thật, "còn đủ tiền tới l
 | Giai đoạn 2 | khoảng 12 | khoảng 10 |
 | Tổng | khoảng 29 | khoảng 30 |
 
-Nhã nặng hơn ở giai đoạn 1 vì hạ tầng và an toàn; Loan nặng hơn ở giai đoạn 2 vì tài liệu, demo và kiểm thử. Nếu sau ngày 26 một bên trễ rõ rệt, bên kia nhận bớt việc nhỏ (ví dụ `log_expense`) thay vì để dồn.
+Nhã nặng hơn ở giai đoạn 1 vì hạ tầng và an toàn; Loan nặng hơn ở giai đoạn 2 vì tài liệu, demo và kiểm thử. Nếu sau ngày 26 một bên trễ rõ rệt, bên kia nhận bớt việc nhỏ (ví dụ tool `profile`) thay vì để dồn.
 
 ## Cách phối hợp
 - Mỗi ngày 10 phút chốt: hôm qua xong gì, hôm nay làm gì, đang vướng gì.
