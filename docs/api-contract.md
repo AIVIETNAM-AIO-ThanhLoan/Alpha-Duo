@@ -128,4 +128,3 @@ Mọi lỗi trả cùng một dạng. `message` viết bằng tiếng Việt, hi
 
 - Đăng nhập thật (ví dụ Cognito) thay cho `userId` gửi từ giao diện.
 - Thẻ nhắc thanh toán khi mở app (`reminders`): dự kiến `GET /users/{userId}/reminders`.
-- Ghi chi tiêu bằng chat (`log_expense`): tool mức `write`. Có thể cần thêm trường trong câu trả lời để giao diện hiện khoản vừa ghi.
