@@ -1,6 +1,6 @@
 # Phân công Loan và Nhã (24/11 đến 30/11/2026)
 
-Hướng sản phẩm: trợ lý cá nhân hoá lịch trình tài chính riêng tư (bao giờ hết tiền, khoản cố định, nhắc thanh toán), phong cách Gen Z theo từng người. Quy ước kỹ thuật nằm trong `CLAUDE.md`. File này chỉ nói ai làm gì và khi nào.
+Hướng sản phẩm: trợ lý cá nhân hoá lịch trình tài chính riêng tư (bao giờ hết tiền, khoản cố định, nhắc thanh toán), phong cách vui vẻ hợp từng người (chỉ người trẻ mới nói kiểu Gen Z). Quy ước kỹ thuật nằm trong `CLAUDE.md`. File này chỉ nói ai làm gì và khi nào.
 
 ## Nguyên tắc chia
 - Loan thiên về giao diện và "bộ não" (prompt, phong cách, tình huống thử). Nhã thiên về AWS và lõi backend. Mỗi bên sở hữu thư mục của mình, bên kia không sửa nếu chưa báo.
@@ -12,7 +12,7 @@ Hướng sản phẩm: trợ lý cá nhân hoá lịch trình tài chính riêng
 | Phần | Chủ | Ghi chú |
 | --- | --- | --- |
 | `src/` giao diện | Loan | Nối `VITE_API_URL`, biểu đồ, thẻ nhắc |
-| `backend/app/prompts/`, phong cách Gen Z, `scenarios.json` | Loan | Gồm cả ca không được đùa |
+| `backend/app/prompts/`, phong cách trò chuyện, `scenarios.json` | Loan | Gồm cả ca không được đùa |
 | `backend/app/modules/profile` | Loan | Tool nhỏ, theo khuôn mẫu |
 | `backend/app/domain`, `application`, `adapters` | Nhã | Điều phối, registry, an toàn, Bedrock, DynamoDB |
 | `backend/app/modules/runway`, `recurring_expenses`, `reminders` | Nhã | Hàm thuần trong `domain/` kèm test |
@@ -25,7 +25,7 @@ Mốc cuối giai đoạn: trên bản deploy thật, "còn đủ tiền tới l
 | Ngày | Nhã | Loan |
 | --- | --- | --- |
 | 24/11 (tối) | Repo, khung SAM, AWS Budgets (10$ và 15$), kiểm tra quyền Bedrock và khu vực có model | Chép `CLAUDE.md` vào repo, giao diện chạy với mock, viết nháp hợp đồng API |
-| 25/11 | `domain/` kiểu dữ liệu, bảng DynamoDB, adapter, nạp dữ liệu mẫu; bộ điều phối + registry | Prompt hệ thống v1 với phong cách Gen Z cho 3 tài khoản; nối giao diện vào API; bộ tình huống thử chung |
+| 25/11 | `domain/` kiểu dữ liệu, bảng DynamoDB, adapter, nạp dữ liệu mẫu; bộ điều phối + registry | Prompt hệ thống v1 với phong cách hợp từng người cho 3 tài khoản; nối giao diện vào API; bộ tình huống thử chung |
 | 26/11 | Kiểm tra đầu vào tool, adapter Bedrock; `recurring_expenses` và `runway` kèm test | Biểu đồ số dư và thẻ tóm tắt; tình huống thử cho `runway` và `recurring_expenses`; tool `profile` bản đầu (nhập tay) |
 | 27/11 | Lớp an toàn: xác nhận, giới hạn tần suất, chống chạy trùng, log; CI xanh; deploy | Thử trên điện thoại với bản deploy thật; chạy tình huống thử AI một lần; sửa prompt |
 

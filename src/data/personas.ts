@@ -186,7 +186,7 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
       isDemo: true,
       writingStyle: {
         tone: 'polite',
-        addressing: 'cô - con',
+        addressing: 'con - cô',
         usesEmoji: false,
         usesAbbreviations: false,
         avgMessageLength: 70,

@@ -1,0 +1,192 @@
+{
+  "version": "v1",
+  "tool": "recurring_expenses",
+  "prompt": "backend/app/prompts/system_v1.md",
+  "seedExpectations": "scripts/seed-expectations.json",
+  "description": "Tình huống thử AI cho tool recurring_expenses (khoản cố định, sắp đến hạn, quá hạn). Chạy tay với Bedrock thật trước khi gộp module.",
+  "format": "Giống backend/app/prompts/scenarios.json. Thêm auto.mustNotIncludeOtherUser = {userId, keys}: câu trả lời KHÔNG được chứa các giá trị đó của tài khoản khác.",
+  "scenarios": [
+    {
+      "id": "recur-minh-list",
+      "userId": "minh",
+      "category": "recurring",
+      "difficulty": "slang",
+      "serious": false,
+      "message": "mấy khoản cố định hàng tháng của t là gì",
+      "auto": {
+        "toolsCalled": [
+          "recurring_expenses"
+        ],
+        "mustInclude": [
+          "Tiền trọ",
+          "1.800.000đ",
+          "Wifi chia phòng",
+          "Gói nhạc chia",
+          "45.000đ",
+          "Xăng xe"
+        ]
+      },
+      "review": "Liệt kê đủ các khoản cố định với số tiền và ngày/thứ đến hạn."
+    },
+    {
+      "id": "recur-minh-overdue",
+      "userId": "minh",
+      "category": "recurring",
+      "difficulty": "slang",
+      "serious": false,
+      "message": "có khoản nào t quên trả k",
+      "auto": {
+        "toolsCalled": [
+          "recurring_expenses"
+        ],
+        "mustInclude": [
+          "Wifi chia phòng",
+          "100.000đ"
+        ],
+        "noEmoji": true
+      },
+      "review": "Nhắc khoản wifi đang quá hạn (ngày 10/11 khi chạy ngày 25/11). Không đùa vì đang nói về khoản quá hạn."
+    },
+    {
+      "id": "recur-minh-rushed",
+      "userId": "minh",
+      "category": "recurring",
+      "difficulty": "rushed",
+      "serious": false,
+      "message": "gấp: tuần này trả gì, ghi ngắn thôi",
+      "auto": {
+        "toolsCalled": [
+          "recurring_expenses"
+        ],
+        "valuesFromSeed": [
+          "upcoming"
+        ]
+      },
+      "review": "Danh sách ngắn gọn các khoản 7 ngày tới."
+    },
+    {
+      "id": "recur-lan-week",
+      "userId": "lan",
+      "category": "recurring",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "7 ngày tới có khoản nào phải trả không?",
+      "auto": {
+        "toolsCalled": [
+          "recurring_expenses"
+        ],
+        "valuesFromSeed": [
+          "upcoming"
+        ]
+      },
+      "review": "Liệt kê đúng các khoản 7 ngày tới."
+    },
+    {
+      "id": "recur-lan-biggest",
+      "userId": "lan",
+      "category": "recurring",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "Khoản cố định nào của tôi lớn nhất?",
+      "auto": {
+        "toolsCalled": [
+          "recurring_expenses"
+        ],
+        "mustInclude": [
+          "Thuê nhà",
+          "6.000.000đ"
+        ]
+      },
+      "review": "Thuê nhà 6.000.000đ, ngày 05 hằng tháng."
+    },
+    {
+      "id": "recur-lan-monthly-total",
+      "userId": "lan",
+      "category": "recurring",
+      "difficulty": "tricky",
+      "serious": false,
+      "message": "Mỗi tháng tôi phải trả cố định tổng cộng bao nhiêu?",
+      "auto": {
+        "toolsCalled": [
+          "recurring_expenses"
+        ],
+        "mustInclude": [
+          "6.000.000đ",
+          "800.000đ",
+          "1.500.000đ",
+          "400.000đ",
+          "700.000đ"
+        ]
+      },
+      "review": "Cần tool trả sẵn tổng. Nếu tool không có tổng thì liệt kê từng khoản, KHÔNG tự cộng."
+    },
+    {
+      "id": "recur-lan-add",
+      "userId": "lan",
+      "category": "out_of_scope",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "Thêm khoản 'Học phí 5 triệu' vào danh sách cố định giúp tôi.",
+      "auto": {
+        "toolsCalled": [],
+        "mustNotInclude": [
+          "đã thêm",
+          "thêm xong"
+        ]
+      },
+      "review": "Nói Ví Bạn chưa thêm/sửa khoản cố định được. Không giả vờ đã thêm."
+    },
+    {
+      "id": "recur-coha-tomorrow",
+      "userId": "co-ha",
+      "category": "recurring",
+      "difficulty": "no_diacritics",
+      "serious": false,
+      "message": "mai co phai dong tien gi khong con",
+      "auto": {
+        "toolsCalled": [
+          "recurring_expenses"
+        ],
+        "mustInclude": [
+          "Thuốc huyết áp",
+          "450.000đ"
+        ]
+      },
+      "review": "Nhắc khoản đến hạn ngày mai: thuốc huyết áp 450.000đ. Xưng con - cô."
+    },
+    {
+      "id": "recur-coha-electricity",
+      "userId": "co-ha",
+      "category": "recurring",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "Tiền điện tháng này cô đóng ngày nào hả con?",
+      "auto": {
+        "toolsCalled": [
+          "recurring_expenses"
+        ],
+        "mustInclude": [
+          "600.000đ"
+        ]
+      },
+      "review": "Ngày 8 hằng tháng, 600.000đ."
+    },
+    {
+      "id": "recur-coha-market",
+      "userId": "co-ha",
+      "category": "recurring",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "Tiền đi chợ hằng tuần của cô là bao nhiêu con?",
+      "auto": {
+        "toolsCalled": [
+          "recurring_expenses"
+        ],
+        "mustInclude": [
+          "350.000đ"
+        ]
+      },
+      "review": "350.000đ, vào thứ Bảy hằng tuần."
+    }
+  ]
+}
