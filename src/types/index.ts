@@ -21,8 +21,6 @@ export interface ChatMessage {
   id: string;
   role: Role;
   content: string;
-  /** Data URL của ảnh người dùng gửi */
-  image?: string;
   createdAt: number;
   kind?: 'text' | 'alert';
   alert?: AlertData;
@@ -30,7 +28,20 @@ export interface ChatMessage {
   resolved?: boolean;
 }
 
-export type MockIntent = 'spending' | 'record' | 'enough' | 'receipt' | 'image' | 'greeting' | 'fallback';
+export type MockIntent = 'spending' | 'record' | 'enough' | 'upcoming' | 'greeting' | 'fallback';
+
+/** Nguồn dữ liệu đang hiển thị: backend thật hay dữ liệu thử ở máy. */
+export type DataSource = 'api' | 'mock';
+
+/** Số liệu thẻ tóm tắt – theo `GET /users/{userId}/summary` (docs/api-contract.md). */
+export interface AccountSummary {
+  balance: number;
+  spentThisMonth: number;
+  payday: number;
+  /** YYYY-MM-DD */
+  nextPayday: string;
+  daysToPayday: number;
+}
 
 /** Tài khoản mẫu = dữ liệu (theo mô hình DynamoDB) + phần hiển thị/giọng trả lời mock. */
 export interface DemoAccount {

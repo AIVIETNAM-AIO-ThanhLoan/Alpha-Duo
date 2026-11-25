@@ -1,91 +1,68 @@
 /**
- * ĐIỂM NỐI AI DUY NHẤT.
- *
- * - Biến môi trường `VITE_API_URL` trống (mặc định) → trả lời giả lập (mock).
- * - Có `VITE_API_URL` → gọi `POST ${VITE_API_URL}/chat` (xem `callChatApi` bên dưới).
- *
- * Giao diện chỉ gọi `sendMessage`, nên khi đổi từ mock sang API thật không cần sửa gì khác.
+ * Gửi tin nhắn cho trợ lý: gọi `POST /chat` (docs/api-contract.md),
+ * rơi về câu trả lời mock khi backend chưa chạy hoặc chưa đặt VITE_API_URL.
  */
 import { APP_CONFIG } from '../config';
 import { getAccount } from '../data/personas';
-import type { ChatMessage, MockIntent } from '../types';
+import type { DataSource, MockIntent } from '../types';
 import { fillTemplate, getAccountStats } from '../utils/finance';
+import { ApiError, ApiUnavailableError, apiRequest, newRequestId } from './apiClient';
 
-/** Địa chỉ API (không có dấu / ở cuối). Rỗng = dùng mock. */
-export const API_URL = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
-
-const API_TIMEOUT_MS = 30_000;
-
-/**
- * Gửi lịch sử hội thoại tới trợ lý và nhận câu trả lời (markdown).
- * @param messages Toàn bộ tin nhắn, tin cuối là của người dùng
- * @param personaId Tài khoản đang chọn (userId, ví dụ "demo-minh")
- * @param image Ảnh đính kèm (data URL) của tin nhắn cuối, nếu có
- */
-export async function sendMessage(messages: ChatMessage[], personaId: string, image?: string): Promise<string> {
-  if (API_URL) return callChatApi(messages, personaId, image);
-  return mockReply(messages, personaId, image);
-}
-
-// ---------- Gọi API thật (chỉ dùng khi có VITE_API_URL) ----------
-
-/** Body gửi lên `POST /chat` */
-export interface ChatApiRequest {
+export interface SendMessageInput {
   userId: string;
-  messages: { role: ChatMessage['role']; content: string }[];
-  /** Ảnh đính kèm dạng data URL (JPEG đã thu nhỏ) */
-  image?: string;
+  message: string;
+  /** null = bắt đầu cuộc trò chuyện mới */
+  conversationId: string | null;
 }
 
-/** Body API trả về */
-export interface ChatApiResponse {
+export interface ChatResult {
   reply: string;
+  conversationId: string | null;
+  source: DataSource;
 }
 
-export async function callChatApi(messages: ChatMessage[], userId: string, image?: string): Promise<string> {
-  const body: ChatApiRequest = {
-    userId,
-    // Chỉ gửi tin nhắn văn bản thường, bỏ thẻ cảnh báo và ảnh cũ
-    messages: messages.filter((m) => m.kind !== 'alert').map(({ role, content }) => ({ role, content })),
-    ...(image ? { image } : {}),
-  };
+interface ChatApiResponse {
+  reply: string;
+  conversationId: string;
+  requestId: string;
+}
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+export async function sendMessage(input: SendMessageInput): Promise<ChatResult> {
   try {
-    const res = await fetch(`${API_URL}/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`API lỗi ${res.status}`);
-    const data = (await res.json()) as Partial<ChatApiResponse>;
-    if (typeof data.reply !== 'string') throw new Error('API trả về sai định dạng');
-    return data.reply;
-  } finally {
-    clearTimeout(timer);
+    return await callChatApi(input);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'CONVERSATION_NOT_FOUND' && input.conversationId) {
+      return callChatApi({ ...input, conversationId: null });
+    }
+    if (!(err instanceof ApiUnavailableError)) throw err;
   }
+  return { reply: await mockReply(input.message, input.userId), conversationId: input.conversationId, source: 'mock' };
 }
 
-// ---------- Mock ----------
+async function callChatApi(input: SendMessageInput): Promise<ChatResult> {
+  const data = await apiRequest<ChatApiResponse>('/chat', {
+    method: 'POST',
+    body: {
+      userId: input.userId,
+      conversationId: input.conversationId,
+      message: input.message,
+      requestId: newRequestId(),
+    },
+  });
+  if (typeof data?.reply !== 'string' || typeof data.conversationId !== 'string') {
+    throw new ApiError(200, 'INTERNAL', 'Trợ lý trả lời sai định dạng, bạn thử lại nhé.');
+  }
+  return { reply: data.reply, conversationId: data.conversationId, source: 'api' };
+}
 
-async function mockReply(messages: ChatMessage[], personaId: string, image?: string): Promise<string> {
-  await wait(APP_CONFIG.mockDelayMs);
+// ---------- Mock: chỉ dùng khi chưa có backend ----------
 
-  const account = getAccount(personaId);
-  const last = messages[messages.length - 1];
-  const intent = detectIntent(last?.content ?? '', Boolean(image));
-  const variants = account.replies[intent];
+async function mockReply(message: string, userId: string): Promise<string> {
+  await new Promise((resolve) => setTimeout(resolve, APP_CONFIG.mockDelayMs));
+  const account = getAccount(userId);
+  const variants = account.replies[detectIntent(message)];
   const text = variants[Math.floor(Math.random() * variants.length)];
-  // Điền số liệu thật từ giao dịch mẫu vào câu trả lời
   return fillTemplate(text, getAccountStats(account.profile, account.transactions), account.moneyUnit);
-}
-
-// ---------- Hàm hỗ trợ mock, có thể xoá khi đã có API ----------
-
-function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function normalize(text: string) {
@@ -96,10 +73,9 @@ function normalize(text: string) {
     .replace(/đ/g, 'd');
 }
 
-function detectIntent(text: string, hasImage: boolean): MockIntent {
-  if (hasImage) return 'image';
+function detectIntent(text: string): MockIntent {
   const t = normalize(text);
-  if (/hoa don|bill|bien lai/.test(t)) return 'receipt';
+  if (/phai tra|phai dong|sap den han|tuan nay/.test(t)) return 'upcoming';
   if (/ghi|them khoan|\d+\s*k\b|\d{4,}/.test(t)) return 'record';
   if (/du tien|toi luong|con du|so du|con bao nhieu/.test(t)) return 'enough';
   if (/tieu|chi tieu|da chi|bao nhieu/.test(t)) return 'spending';

@@ -1,17 +1,20 @@
-import { useMemo, useState } from 'react';
-import type { DemoAccount } from '../types';
-import { getAccountStats } from '../utils/finance';
+import { useState } from 'react';
+import type { AccountSummary, DemoAccount } from '../types';
 import { formatVND } from '../utils/format';
 import { ChevronDownIcon, EyeIcon, EyeOffIcon } from './icons';
 
-export default function SummaryCard({ persona }: { persona: DemoAccount }) {
+interface Props {
+  persona: DemoAccount;
+  summary: AccountSummary | null;
+  loading: boolean;
+}
+
+export default function SummaryCard({ persona, summary, loading }: Props) {
   const [open, setOpen] = useState(true);
   const [hidden, setHidden] = useState(false);
   const { profile } = persona;
-  // Số dư và "đã chi tháng này" được tính từ giao dịch mẫu
-  const stats = useMemo(() => getAccountStats(profile, persona.transactions), [profile, persona.transactions]);
-  const days = stats.daysToPayday;
-  const mask = (v: string) => (hidden ? '••••••' : v);
+  const money = (n: number | undefined) => (n === undefined ? (loading ? '…' : '—') : hidden ? '••••••' : formatVND(n));
+  const days = summary?.daysToPayday;
 
   return (
     <div className="bg-gradient-to-r from-brand-700 via-brand-600 to-brand-500 dark:from-brand-900 dark:via-brand-800 dark:to-brand-700 px-3 pb-3">
@@ -40,17 +43,17 @@ export default function SummaryCard({ persona }: { persona: DemoAccount }) {
 
         {open ? (
           <div className="mt-2 grid grid-cols-3 gap-2">
-            <Stat label="Số dư" value={mask(formatVND(stats.balance))} highlight />
-            <Stat label="Đã chi tháng này" value={mask(formatVND(stats.spentThisMonth))} />
+            <Stat label="Số dư" value={money(summary?.balance)} highlight />
+            <Stat label="Đã chi tháng này" value={money(summary?.spentThisMonth)} />
             <Stat
               label={persona.paydayLabel}
-              value={`Ngày ${profile.payday}`}
-              sub={days === 0 ? 'Hôm nay 🎉' : `Còn ${days} ngày`}
+              value={`Ngày ${summary?.payday ?? profile.payday}`}
+              sub={days === undefined ? (loading ? '…' : '—') : days === 0 ? 'Hôm nay 🎉' : `Còn ${days} ngày`}
             />
           </div>
         ) : (
           <p className="mt-1 text-sm">
-            Số dư <span className="font-bold text-brand-accent">{mask(formatVND(stats.balance))}</span>
+            Số dư <span className="font-bold text-brand-accent">{money(summary?.balance)}</span>
           </p>
         )}
       </div>
