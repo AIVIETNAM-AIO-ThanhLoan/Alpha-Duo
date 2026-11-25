@@ -74,7 +74,7 @@ File `amplify.yml` ở thư mục gốc đã khai báo sẵn cách build: chạy
 ## Thử các tính năng
 
 - Bấm các gợi ý hoặc gõ câu hỏi → trợ lý trả lời sau khoảng 1 giây.
-- Nút 📎 → chọn ảnh từ máy hoặc chụp ảnh (trên điện thoại), xem trước và xoá được trước khi gửi.
+- Chưa đặt `VITE_API_URL` hoặc backend chưa chạy → cạnh tên app hiện huy hiệu **"Dữ liệu thử"**, câu trả lời và thẻ tóm tắt lấy từ dữ liệu mẫu ở máy.
 - Gõ **"thử cảnh báo"** → hiện thẻ cảnh báo (`AlertCard`) có 2 nút hành động.
 - Bấm avatar tài khoản ở góc trên → đổi giữa 3 tài khoản mẫu (Minh, Lan, Cô Hà). Mỗi tài khoản có lời chào, thẻ tóm tắt và giọng trả lời riêng.
 - Hỏi "Tháng này tôi tiêu bao nhiêu?" hoặc "Còn đủ tiền tới lương không?" → câu trả lời mock dùng số liệu tính từ giao dịch mẫu.
@@ -100,20 +100,23 @@ src/
 │   ├── categories.ts         # Danh mục chi tiêu (hằng số, có icon)
 │   ├── personas.ts           # 3 tài khoản mẫu: hồ sơ, người nhận, mẫu giao dịch, giọng trả lời
 │   └── generate.ts           # Sinh ~30 giao dịch / 6 tuần cho mỗi tài khoản
-├── services/chatService.ts   # ⭐ CHỖ DUY NHẤT GỌI TRỢ LÝ (mock hoặc API)
-├── utils/                    # tính số dư/chi tiêu, format, markdown, ảnh, localStorage
+├── services/
+│   ├── apiClient.ts          # Gọi backend, phân loại lỗi (theo docs/api-contract.md)
+│   ├── chatService.ts        # POST /chat, rơi về mock khi backend chưa chạy
+│   └── summaryService.ts     # GET /users/{id}/summary cho thẻ tóm tắt
+├── utils/                    # tính số dư/chi tiêu, format, markdown, localStorage
 ├── hooks/useTheme.ts         # Theme sáng/tối
 ├── components/
 │   ├── PhoneFrame.tsx        # Khung điện thoại (420px trên máy tính)
 │   ├── Header.tsx            # Tên app, avatar trợ lý, chọn tài khoản, chat mới
 │   ├── SummaryCard.tsx       # Số dư, đã chi, ngày lương (tính từ giao dịch)
 │   ├── ChatWindow.tsx        # Danh sách tin nhắn, màn hình chào, tự cuộn
-│   ├── MessageBubble.tsx     # Bong bóng chat (markdown, ảnh, giờ gửi)
+│   ├── MessageBubble.tsx     # Bong bóng chat (markdown, giờ gửi)
 │   ├── AlertCard.tsx         # Thẻ cảnh báo đặc biệt
 │   ├── TypingIndicator.tsx   # "Đang trả lời…" (ba chấm nhảy)
 │   ├── SuggestionChips.tsx   # Gợi ý câu hỏi cuộn ngang
 │   ├── PersonaPicker.tsx     # Bảng chọn tài khoản mẫu
-│   └── ChatInput.tsx         # Ô nhập tự giãn, đính kèm ảnh, nút gửi
+│   └── ChatInput.tsx         # Ô nhập tự giãn, nút gửi
 └── App.tsx                   # Ghép các phần, quản lý trạng thái
 ```
 
@@ -132,13 +135,12 @@ src/
 
 ## Nối AI sau này – những chỗ cần thay
 
-1. **API trợ lý:** đặt `VITE_API_URL` (xem phần Biến môi trường). `src/services/chatService.ts` đã có sẵn hàm `callChatApi`:
-   - Gửi `POST ${VITE_API_URL}/chat` với body `{ userId, messages: [{ role, content }], image? }`.
-   - Nhận về `{ reply: string }` (markdown).
-   - Backend có thể dùng API Gateway + Lambda. Nhớ bật CORS cho domain Amplify.
+1. **API trợ lý:** hợp đồng nằm trong [docs/api-contract.md](docs/api-contract.md). Đặt `VITE_API_URL` (xem phần Biến môi trường) là giao diện gọi:
+   - `POST /chat` với `{ userId, conversationId, message, requestId }`, nhận `{ reply, conversationId, requestId }`. Backend tự giữ lịch sử, giao diện chỉ gửi tin mới.
+   - `GET /users/{userId}/summary` cho thẻ tóm tắt.
+   - Backend chưa chạy (lỗi mạng, hết 30 giây, 404 không đúng dạng, 502–504) → tự rơi về mock. Lỗi đúng dạng (400, 429, 500) → hiện thông báo tiếng Việt từ backend.
 2. **`src/data/personas.ts`:** khi có AI thì có thể bỏ trường `replies`. Hồ sơ (`profile.writingStyle`, `profile.spendingHabits`, …) dùng được để viết system prompt ở backend.
 3. **Thẻ cảnh báo:** hiện chỉ hiển thị khi gõ "thử cảnh báo" (xem `DEMO_ALERT` và hàm `send` trong `src/App.tsx`). Sau này dữ liệu cảnh báo sẽ lấy từ bản ghi `RiskAlert` (xem `src/types/models.ts`). Lúc đó cần mở rộng kiểu trả về của `sendMessage`, hoặc thêm một hàm riêng.
-4. **Ảnh:** ảnh được thu nhỏ (tối đa 1024px, JPEG) và chuyển thành data URL trước khi gửi (`src/utils/image.ts`). Theo mô hình dữ liệu, ảnh sẽ lưu trên S3 và chỉ lưu `imageKey` trong DynamoDB.
-5. **Lưu trữ:** lịch sử chat hiện lưu trong `localStorage` (`src/utils/storage.ts`). Khi nối DynamoDB thì thay các hàm trong file này, ghi theo dạng bản ghi `MessageRecord`.
+4. **Lưu trữ:** lịch sử hiển thị và `conversationId` lưu trong `localStorage` theo từng tài khoản (`src/utils/storage.ts`). Lịch sử thật do backend lưu trong DynamoDB.
 
 > Lưu ý: giao diện không dùng logo, tên hay hình ảnh của bất kỳ thương hiệu thật nào. Dữ liệu tài khoản đều là dữ liệu giả.

@@ -2,13 +2,13 @@
 
 Chatbot trợ lý tài chính dạng nền tảng: mỗi chức năng là một **tool** cắm vào cùng một bộ điều phối AI. Dự thi trong 10 ngày, nộp bài xong chậm nhất ngày 30/11/2026 (bắt đầu 23/11). Người dùng cuối là người Việt, **mọi chữ hiển thị trên giao diện và thông báo lỗi viết bằng tiếng Việt**. Tên trong code, tên biến, commit viết bằng tiếng Anh.
 
-**Hướng sản phẩm (chốt 24/11):** trợ lý cá nhân hoá lịch trình tài chính riêng tư của từng người: dự báo bao giờ hết tiền (`runway`), khoản cố định phải chi (`recurring_expenses`), nhắc thanh toán hàng tháng (`reminders`), ghi chi tiêu bằng chat (`log_expense`), học thói quen (`profile`). Nhắc làm theo kiểu hiện khi mở app; nhắc chủ động để sau. Tool cảnh báo giao dịch bất thường là tuỳ chọn.
+**Hướng sản phẩm (chốt 24/11):** trợ lý cá nhân hoá lịch trình tài chính riêng tư của từng người: dự báo bao giờ hết tiền (`runway`), khoản cố định phải chi (`recurring_expenses`), nhắc thanh toán hàng tháng (`reminders`), học thói quen (`profile`). Nhắc làm theo kiểu hiện khi mở app; nhắc chủ động để sau. Tool cảnh báo giao dịch bất thường là tuỳ chọn.
 
 **Phong cách trò chuyện (bắt buộc):** vui vẻ, hơi cợt nhã kiểu Gen Z, chỉnh theo từng người (xưng hô, mức đùa, emoji, từ hay dùng lấy từ `profile`). Phong cách nằm ở prompt và hồ sơ, không phải tool riêng. Không đùa khi cảnh báo thiếu tiền nghiêm trọng hay xác nhận chuyển tiền. Số liệu (số dư, ngày hết tiền) luôn do code tính, AI chỉ diễn đạt lại. Có công tắc "nói nghiêm túc".
 
 ## Lộ trình hai giai đoạn (chi tiết ai làm gì: `docs/PHAN-CONG.md`)
 **Giai đoạn 1, đến hết 27/11: lát cắt chạy thật.** Mục tiêu: trên bản deploy thật (Amplify + Lambda + Bedrock), một người dùng mẫu hỏi "còn đủ tiền tới lương không?" và nhận câu trả lời đúng số, đúng phong cách. Gồm: khung API, bộ điều phối + registry + kiểm tra đầu vào, adapter Bedrock và DynamoDB, dữ liệu mẫu 3 tài khoản, tool `recurring_expenses` và `runway`, lớp an toàn cơ bản (xác nhận, giới hạn tần suất, chống chạy trùng, log), prompt v1 với phong cách Gen Z, giao diện nối API thật. CI chạy ruff, mypy, import-linter, pytest.
-**Giai đoạn 2, 28/11 đến 30/11: hoàn thiện và nộp.** Gồm: `reminders` (nhắc khi mở app), `log_expense` (ghi chi tiêu bằng chat), `profile` (học thói quen), chạy toàn bộ tình huống thử AI một lần và ghi chi phí, thử trên điện thoại, đóng băng tính năng ngày 29, tài liệu, video demo và nộp ngày 30.
+**Giai đoạn 2, 28/11 đến 30/11: hoàn thiện và nộp.** Gồm: `reminders` (nhắc khi mở app), `profile` (học thói quen), chạy toàn bộ tình huống thử AI một lần và ghi chi phí, thử trên điện thoại, đóng băng tính năng ngày 29, tài liệu, video demo và nộp ngày 30.
 **Nếu trễ:** bớt thẻ nhắc, rồi bớt phần tự học thói quen; không bỏ test, an toàn, `runway` và phong cách Gen Z.
 Việc nào ngoài lộ trình này (tool cảnh báo giao dịch lạ, nhắc chủ động bằng EventBridge) chỉ làm khi cả hai đồng ý.
 
@@ -48,7 +48,7 @@ docs/              kiến trúc, data-model, hợp đồng API, adr/
 Mỗi tool nằm trong `backend/app/modules/<tên>/` gồm `tool.py` (khai báo), `handler.py` (xử lý), `scenarios.json` (tình huống thử AI). Test nằm ở `backend/tests/modules/<tên>/`. Registry tự quét thư mục `modules/`, không sửa lõi khi thêm tool.
 ```python
 class Tool(Protocol[I, O]):
-    name: str                 # ví dụ "log_expense"
+    name: str                 # ví dụ "runway"
     version: str              # semver, ghi vào log mỗi lần chạy
     description: str          # viết cho AI hiểu khi nào nên gọi, như docstring cho dev mới
     input_model: type[I]      # Pydantic; schema gửi cho AI lấy từ model_json_schema()

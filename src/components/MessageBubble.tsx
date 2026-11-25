@@ -7,27 +7,17 @@ import { AssistantAvatar } from './Avatar';
 interface Props {
   message: ChatMessage;
   onAlertAction: (messageId: string, action: AlertAction) => void;
-  onImageClick: (src: string) => void;
 }
 
-export default function MessageBubble({ message, onAlertAction, onImageClick }: Props) {
+export default function MessageBubble({ message, onAlertAction }: Props) {
   const isUser = message.role === 'user';
   const time = <span className="mt-1 px-1 text-[11px] text-ink-subtle">{formatTime(message.createdAt)}</span>;
 
   if (isUser) {
     return (
       <div className="flex animate-fade-up flex-col items-end">
-        <div className="flex max-w-[82%] flex-col items-end gap-1">
-          {message.image && (
-            <button type="button" onClick={() => onImageClick(message.image!)} className="overflow-hidden rounded-2xl rounded-br-md shadow-sm">
-              <img src={message.image} alt="Ảnh đã gửi" className="max-h-60 w-auto max-w-full object-cover" />
-            </button>
-          )}
-          {message.content && (
-            <div className="whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-600 px-3.5 py-2.5 text-[15px] leading-relaxed text-white shadow-sm">
-              {message.content}
-            </div>
-          )}
+        <div className="max-w-[82%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-600 px-3.5 py-2.5 text-[15px] leading-relaxed text-white shadow-sm">
+          {message.content}
         </div>
         {time}
       </div>

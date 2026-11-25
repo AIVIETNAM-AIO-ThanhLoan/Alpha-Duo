@@ -9,8 +9,5 @@ export const APP_CONFIG = {
   mockDelayMs: 1000,
   /** Từ khoá kích hoạt thẻ cảnh báo demo. */
   alertTriggerKeyword: 'thử cảnh báo',
-  /** Ảnh người dùng gửi được thu nhỏ trước khi lưu để không vượt giới hạn localStorage. */
-  imageMaxSize: 1024,
-  imageQuality: 0.8,
   storageKeyPrefix: 'viban',
 } as const;
