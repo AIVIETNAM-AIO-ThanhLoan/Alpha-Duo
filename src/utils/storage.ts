@@ -3,6 +3,7 @@ import type { ChatMessage } from '../types';
 
 const historyKey = (personaId: string) => `${APP_CONFIG.storageKeyPrefix}:history:${personaId}`;
 const personaKey = `${APP_CONFIG.storageKeyPrefix}:persona`;
+const conversationKey = (personaId: string) => `${APP_CONFIG.storageKeyPrefix}:conversation:${personaId}`;
 
 export function loadHistory(personaId: string): ChatMessage[] {
   try {
@@ -18,13 +19,7 @@ export function saveHistory(personaId: string, messages: ChatMessage[]) {
   try {
     localStorage.setItem(historyKey(personaId), JSON.stringify(messages));
   } catch {
-    // Có thể vượt dung lượng khi có nhiều ảnh – thử lưu bản không có ảnh
-    try {
-      const slim = messages.map(({ image, ...m }) => (image ? { ...m, content: m.content || '[Ảnh]' } : m));
-      localStorage.setItem(historyKey(personaId), JSON.stringify(slim));
-    } catch {
-      /* bỏ qua */
-    }
+    /* bỏ qua */
   }
 }
 
@@ -47,6 +42,24 @@ export function loadPersonaId(): string | null {
 export function savePersonaId(id: string) {
   try {
     localStorage.setItem(personaKey, id);
+  } catch {
+    /* bỏ qua */
+  }
+}
+
+/** Mã cuộc trò chuyện do backend cấp, lưu theo tài khoản. */
+export function loadConversationId(personaId: string): string | null {
+  try {
+    return localStorage.getItem(conversationKey(personaId));
+  } catch {
+    return null;
+  }
+}
+
+export function saveConversationId(personaId: string, id: string | null) {
+  try {
+    if (id) localStorage.setItem(conversationKey(personaId), id);
+    else localStorage.removeItem(conversationKey(personaId));
   } catch {
     /* bỏ qua */
   }

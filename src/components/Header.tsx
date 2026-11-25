@@ -1,5 +1,5 @@
 import { APP_CONFIG } from '../config';
-import type { DemoAccount } from '../types';
+import type { DataSource, DemoAccount } from '../types';
 import { AssistantAvatar, PersonaAvatar } from './Avatar';
 import type { Theme } from '../hooks/useTheme';
 import { ChevronDownIcon, MoonIcon, PlusIcon, SunIcon } from './icons';
@@ -7,20 +7,31 @@ import { ChevronDownIcon, MoonIcon, PlusIcon, SunIcon } from './icons';
 interface Props {
   persona: DemoAccount;
   isTyping: boolean;
+  dataSource: DataSource | null;
   theme: Theme;
   onToggleTheme: () => void;
   onOpenPersonaPicker: () => void;
   onNewChat: () => void;
 }
 
-export default function Header({ persona, isTyping, theme, onToggleTheme, onOpenPersonaPicker, onNewChat }: Props) {
+export default function Header({ persona, isTyping, dataSource, theme, onToggleTheme, onOpenPersonaPicker, onNewChat }: Props) {
   return (
     <header className="flex items-center gap-2 bg-gradient-to-r from-brand-700 via-brand-600 to-brand-500 dark:from-brand-900 dark:via-brand-800 dark:to-brand-700 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
       <div className="mr-1 rounded-full ring-2 ring-white/40">
         <AssistantAvatar size={38} />
       </div>
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-base font-bold leading-tight">{APP_CONFIG.appName}</h1>
+        <h1 className="flex items-center gap-1.5 text-base font-bold leading-tight">
+          <span className="truncate">{APP_CONFIG.appName}</span>
+          {dataSource === 'mock' && (
+            <span
+              className="shrink-0 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold"
+              title="Chưa kết nối máy chủ, đang dùng dữ liệu thử"
+            >
+              Dữ liệu thử
+            </span>
+          )}
+        </h1>
         <p className="flex items-center gap-1.5 truncate text-xs text-white/80">
           <span className={`h-1.5 w-1.5 rounded-full ${isTyping ? 'animate-pulse bg-amber-300' : 'bg-emerald-300'}`} />
           {isTyping ? 'Đang trả lời…' : 'Trợ lý đang trực tuyến'}
