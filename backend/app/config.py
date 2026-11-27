@@ -22,6 +22,16 @@ class Settings(BaseSettings):
         return value
 
 
+class BedrockSettings(BaseSettings):
+    """BEDROCK_MODEL_ID, BEDROCK_REGION, BEDROCK_MAX_TOKENS. Read only when the model is built."""
+
+    model_config = SettingsConfigDict(env_prefix="BEDROCK_", env_file=".env", extra="ignore")
+
+    model_id: str
+    region: str
+    max_tokens: int = 800
+
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

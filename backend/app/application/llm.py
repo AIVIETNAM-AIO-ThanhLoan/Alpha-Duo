@@ -34,6 +34,10 @@ class ToolReturn:
 Block = Text | ToolCall | ToolReturn
 
 
+class LanguageModelError(Exception):
+    """The model could not be reached or returned something unusable."""
+
+
 @dataclass(frozen=True, slots=True)
 class Turn:
     role: Literal["user", "assistant"]
