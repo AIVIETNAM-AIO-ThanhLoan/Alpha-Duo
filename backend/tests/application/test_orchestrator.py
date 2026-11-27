@@ -3,7 +3,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import app.modules
-from app.application.llm import LlmReply, Text, ToolCall, ToolReturn, ToolSpec, Turn
+from app.application.llm import (
+    LlmReply,
+    ProviderBlock,
+    Text,
+    ToolCall,
+    ToolReturn,
+    ToolSpec,
+    Turn,
+)
 from app.application.orchestrator import FALLBACK_REPLY, MAX_REPLY_CHARS, Answer, Orchestrator
 from app.application.registry import discover
 from tests.fakes import seed_context
@@ -91,6 +99,18 @@ def test_tool_round_limit_stops_the_loop() -> None:
 
     assert answer.text == FALLBACK_REPLY
     assert len(model.calls) == 3
+
+
+def test_provider_blocks_stay_in_the_turn_but_not_in_the_answer() -> None:
+    reasoning = ProviderBlock({"reasoningContent": {"reasoningText": {"text": "x"}}})
+    tool_reply = LlmReply((reasoning, ToolCall("c1", "runway", {})), "tool_use", 10, 5)
+    final = LlmReply((reasoning, Text("Đủ nhé.")), "end_turn", 10, 5)
+    model = ScriptedModel([tool_reply, final])
+
+    answer = _answer(model)
+
+    assert answer.text == "Đủ nhé."
+    assert model.calls[1][1][-2].blocks[0] == reasoning
 
 
 def test_reply_is_capped_and_empty_reply_falls_back() -> None:

@@ -31,7 +31,18 @@ class ToolReturn:
     content: JsonObject
 
 
-Block = Text | ToolCall | ToolReturn
+@dataclass(frozen=True, slots=True)
+class ProviderBlock:
+    """A provider block we do not interpret (e.g. model reasoning).
+
+    Kept in the assistant turn and sent back unchanged: some models reject a tool loop
+    whose earlier reasoning blocks were dropped or edited.
+    """
+
+    payload: JsonObject
+
+
+Block = Text | ToolCall | ToolReturn | ProviderBlock
 
 
 class LanguageModelError(Exception):

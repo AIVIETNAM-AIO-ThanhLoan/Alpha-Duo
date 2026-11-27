@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import boto3
 from botocore.config import Config
@@ -15,6 +15,7 @@ from app.application.llm import (
     Block,
     LanguageModelError,
     LlmReply,
+    ProviderBlock,
     StopReason,
     Text,
     ToolCall,
@@ -67,6 +68,9 @@ def _block_to_wire(block: Block) -> ContentBlockTypeDef:
                 "status": "success" if ok else "error",
             }
             return {"toolResult": result}
+        case ProviderBlock(payload):
+            # Sent back exactly as Bedrock returned it.
+            return cast("ContentBlockTypeDef", payload)
 
 
 def _turn_to_wire(turn: Turn) -> MessageTypeDef:
@@ -85,13 +89,13 @@ def _tool_to_wire(spec: ToolSpec) -> ToolTypeDef:
     }
 
 
-def _block_from_wire(item: ContentBlockOutputTypeDef) -> Block | None:
+def _block_from_wire(item: ContentBlockOutputTypeDef) -> Block:
     if "text" in item:
         return Text(item["text"])
     if "toolUse" in item:
         use = item["toolUse"]
         return ToolCall(use["toolUseId"], use["name"], dict(use["input"]))
-    return None
+    return ProviderBlock(dict(item))
 
 
 def _reply_from_wire(response: ConverseResponseTypeDef) -> LlmReply:
@@ -100,7 +104,7 @@ def _reply_from_wire(response: ConverseResponseTypeDef) -> LlmReply:
         raise LanguageModelError("Converse returned no message")
     usage = response["usage"]
     return LlmReply(
-        blocks=tuple(b for item in message["content"] if (b := _block_from_wire(item))),
+        blocks=tuple(_block_from_wire(item) for item in message["content"]),
         stop_reason=_STOP_REASONS.get(response["stopReason"], "other"),
         input_tokens=usage["inputTokens"],
         output_tokens=usage["outputTokens"],

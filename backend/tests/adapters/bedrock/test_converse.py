@@ -12,6 +12,7 @@ from app.adapters.bedrock.converse import BedrockConverseModel
 from app.application.llm import (
     LanguageModelError,
     LlmReply,
+    ProviderBlock,
     Text,
     ToolCall,
     ToolReturn,
@@ -85,14 +86,14 @@ def test_text_reply_with_real_tool_schemas(stub: tuple[BedrockConverseModel, Stu
     assert reply == LlmReply((Text("Chào bạn!"),), "end_turn", 120, 30)
 
 
-def test_tool_loop_round_trip(stub: tuple[BedrockConverseModel, Stubber]) -> None:
+def test_tool_loop_round_trip_keeps_reasoning(stub: tuple[BedrockConverseModel, Stubber]) -> None:
     model, stubber = stub
     stubber.add_response("converse", _response([REASONING, TOOL_USE], "tool_use"))
 
     first = _run(model, [Turn("user", (Text("đủ tiền không"),))], _specs())
 
     assert first.stop_reason == "tool_use"
-    assert first.blocks == (ToolCall("tu-1", "runway", {}),)  # unknown blocks are skipped
+    assert first.blocks == (ProviderBlock(REASONING), ToolCall("tu-1", "runway", {}))
 
     returns = (
         ToolReturn("tu-1", True, {"balance": 272499}),
@@ -101,7 +102,8 @@ def test_tool_loop_round_trip(stub: tuple[BedrockConverseModel, Stubber]) -> Non
     turns = [Turn("user", (Text("đủ tiền không"),)), Turn("assistant", first.blocks)]
     expected_messages = [
         {"role": "user", "content": [{"text": "đủ tiền không"}]},
-        {"role": "assistant", "content": [TOOL_USE]},
+        # Reasoning goes back byte-for-byte, in its original position.
+        {"role": "assistant", "content": [REASONING, TOOL_USE]},
         {
             "role": "user",
             "content": [
