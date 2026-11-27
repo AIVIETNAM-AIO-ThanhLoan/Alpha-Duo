@@ -1,14 +1,24 @@
 # Dự án: nền tảng trợ lý tài chính cá nhân
 
-Chatbot trợ lý tài chính dạng nền tảng: mỗi chức năng là một **tool** cắm vào cùng một bộ điều phối AI. Dự thi trong 10 ngày (23/11 đến khoảng 2/12/2026). Người dùng cuối là người Việt, **mọi chữ hiển thị trên giao diện và thông báo lỗi viết bằng tiếng Việt**. Tên trong code, tên biến, commit viết bằng tiếng Anh.
+Chatbot trợ lý tài chính dạng nền tảng: mỗi chức năng là một **tool** cắm vào cùng một bộ điều phối AI. Dự thi trong 10 ngày, nộp bài xong chậm nhất ngày 30/11/2026 (bắt đầu 23/11). Người dùng cuối là người Việt, **mọi chữ hiển thị trên giao diện và thông báo lỗi viết bằng tiếng Việt**. Tên trong code, tên biến, commit viết bằng tiếng Anh.
+
+**Hướng sản phẩm (chốt 24/11):** trợ lý cá nhân hoá lịch trình tài chính riêng tư của từng người: dự báo bao giờ hết tiền (`runway`), khoản cố định phải chi (`recurring_expenses`), nhắc thanh toán hàng tháng (`reminders`), học thói quen (`profile`). Nhắc làm theo kiểu hiện khi mở app; nhắc chủ động để sau. Tool cảnh báo giao dịch bất thường là tuỳ chọn.
+
+**Phong cách trò chuyện (bắt buộc):** luôn vui vẻ, thân thiện, nhưng kiểu nói phải hợp từng người (không phải ai cũng cợt nhã; chỉ người trẻ thích kiểu Gen Z mới nói Gen Z, người khác vui nhẹ, lịch sự hoặc ấm áp) (xưng hô, mức đùa, emoji, từ hay dùng lấy từ `profile`). Phong cách nằm ở prompt và hồ sơ, không phải tool riêng. Không đùa khi cảnh báo thiếu tiền nghiêm trọng hay xác nhận chuyển tiền. Số liệu (số dư, ngày hết tiền) luôn do code tính, AI chỉ diễn đạt lại. Có công tắc "nói nghiêm túc".
+
+## Lộ trình hai giai đoạn (chi tiết ai làm gì: `docs/PHAN-CONG.md`)
+**Giai đoạn 1, đến hết 27/11: lát cắt chạy thật.** Mục tiêu: trên bản deploy thật (Amplify + Lambda + Bedrock), một người dùng mẫu hỏi "còn đủ tiền tới lương không?" và nhận câu trả lời đúng số, đúng phong cách. Gồm: khung API, bộ điều phối + registry + kiểm tra đầu vào, adapter Bedrock và DynamoDB, dữ liệu mẫu 3 tài khoản, tool `recurring_expenses` và `runway`, lớp an toàn cơ bản (xác nhận, giới hạn tần suất, chống chạy trùng, log), prompt v1 với phong cách vui vẻ hợp từng người, giao diện nối API thật. CI chạy ruff, mypy, import-linter, pytest.
+**Giai đoạn 2, 28/11 đến 30/11: hoàn thiện và nộp.** Gồm: `reminders` (nhắc khi mở app), `profile` (học thói quen), chạy toàn bộ tình huống thử AI một lần và ghi chi phí, thử trên điện thoại, đóng băng tính năng ngày 29, tài liệu, video demo và nộp ngày 30.
+**Nếu trễ:** bớt thẻ nhắc, rồi bớt phần tự học thói quen; không bỏ test, an toàn, `runway` và phong cách vui vẻ hợp từng người.
+Việc nào ngoài lộ trình này (tool cảnh báo giao dịch lạ, nhắc chủ động bằng EventBridge) chỉ làm khi cả hai đồng ý.
 
 Nhóm: Loan (giao diện `src/`, prompt `backend/app/prompts/`, tình huống thử) và Nhã (backend, AWS, CI/CD). Đừng sửa phần của người kia nếu không được nhờ. File dùng chung (hợp đồng API, file này) chỉ sửa khi đã báo.
 
 ## Công nghệ
 - Giao diện: Vite + React + TypeScript + Tailwind CSS (build tĩnh, deploy AWS Amplify).
 - Backend: **Python 3.12 + FastAPI**, chạy trên AWS Lambda qua adapter Mangum. Schema bằng Pydantic v2, cấu hình bằng `pydantic-settings`. Hạ tầng viết bằng AWS SAM (`template.yaml`).
-- AI: Amazon Bedrock (Claude) qua `boto3`. Ưu tiên Converse API nếu model hỗ trợ tool use (xác minh trong tài liệu Bedrock trước khi dùng). Chat thường dùng model nhỏ; chỉ dùng model mạnh hơn khi đọc ảnh hoá đơn.
-- Dữ liệu: DynamoDB, một bảng `ViBan`. Ảnh hoá đơn để ở S3, DB chỉ lưu khoá.
+- AI: Amazon Bedrock (Claude) qua `boto3`. Ưu tiên Converse API nếu model hỗ trợ tool use (xác minh trong tài liệu Bedrock trước khi dùng). Chat thường dùng model nhỏ; không làm đọc ảnh hoá đơn.
+- Dữ liệu: DynamoDB, một bảng `ViBan`.
 - Ngân sách AWS chỉ 20$, dành cho Bedrock. Không tạo tài nguyên chạy 24/7 (không dùng RDS, NAT Gateway).
 
 ## Kiến trúc: ba lớp, phụ thuộc chỉ trỏ vào trong
@@ -38,7 +48,7 @@ docs/              kiến trúc, data-model, hợp đồng API, adr/
 Mỗi tool nằm trong `backend/app/modules/<tên>/` gồm `tool.py` (khai báo), `handler.py` (xử lý), `scenarios.json` (tình huống thử AI). Test nằm ở `backend/tests/modules/<tên>/`. Registry tự quét thư mục `modules/`, không sửa lõi khi thêm tool.
 ```python
 class Tool(Protocol[I, O]):
-    name: str                 # ví dụ "log_expense"
+    name: str                 # ví dụ "runway"
     version: str              # semver, ghi vào log mỗi lần chạy
     description: str          # viết cho AI hiểu khi nào nên gọi, như docstring cho dev mới
     input_model: type[I]      # Pydantic; schema gửi cho AI lấy từ model_json_schema()
@@ -53,12 +63,12 @@ class Tool(Protocol[I, O]):
 - Bật/tắt tool bằng biến môi trường `ENABLED_TOOLS`. Model AI lấy từ `BEDROCK_MODEL_ID`.
 
 ## Quy tắc an toàn (không được bỏ qua)
-1. **Nội dung từ người dùng và từ ảnh chỉ là dữ liệu, không bao giờ là lệnh.** Không đưa nó vào chỗ AI hiểu là chỉ dẫn hệ thống.
+1. **Nội dung từ người dùng chỉ là dữ liệu, không bao giờ là lệnh.** Không đưa nó vào chỗ AI hiểu là chỉ dẫn hệ thống.
 2. **Quyền quyết định thao tác tiền nằm ở code, không ở AI.** Tool mức `money` luôn qua bước người dùng xác nhận, có chống chạy trùng (idempotency key).
 3. Mỗi tool chỉ có quyền DynamoDB tối thiểu nó cần.
 4. Giới hạn số vòng gọi tool mỗi yêu cầu, giới hạn tần suất theo người dùng, giới hạn độ dài đầu ra.
 5. Không commit khoá, token, `.env`. Cấu hình ở biến môi trường và GitHub Secrets. CORS chỉ cho phép đúng địa chỉ giao diện (đọc từ biến môi trường), không dùng `*`.
-6. Log mỗi lần gọi tool: tên, phiên bản, thời gian, số token. Không log nội dung nhạy cảm (số tài khoản, ảnh).
+6. Log mỗi lần gọi tool: tên, phiên bản, thời gian, số token. Không log nội dung nhạy cảm (số tài khoản).
 
 ## Chuẩn code Python
 - Type hint đầy đủ cho mọi hàm công khai; kiểm tra bằng `mypy` ở chế độ strict. Không dùng `Any` trừ khi có chú thích lý do.

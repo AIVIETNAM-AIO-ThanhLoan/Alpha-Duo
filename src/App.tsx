@@ -9,10 +9,22 @@ import SummaryCard from './components/SummaryCard';
 import { APP_CONFIG } from './config';
 import { DEFAULT_ACCOUNT_ID, getAccount } from './data/personas';
 import { useTheme } from './hooks/useTheme';
+import { ApiError } from './services/apiClient';
 import { sendMessage } from './services/chatService';
-import type { AlertAction, AlertData, ChatMessage } from './types';
+import { fetchSummary } from './services/summaryService';
+import type { AccountSummary, AlertAction, AlertData, ChatMessage, DataSource } from './types';
 import { uid } from './utils/format';
-import { clearHistory, loadHistory, loadPersonaId, savePersonaId, saveHistory } from './utils/storage';
+import {
+  clearHistory,
+  loadConversationId,
+  loadHistory,
+  loadPersonaId,
+  saveConversationId,
+  savePersonaId,
+  saveHistory,
+} from './utils/storage';
+
+const GENERIC_ERROR = 'Xin lỗi, đã có lỗi khi kết nối. Bạn thử lại sau nhé.';
 
 /** Thẻ cảnh báo demo (sau này sẽ do AI/hệ thống sinh ra). */
 const DEMO_ALERT: AlertData = {
@@ -32,6 +44,10 @@ export default function App() {
     return saved ? getAccount(saved).userId : DEFAULT_ACCOUNT_ID;
   });
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadHistory(personaId));
+  const [conversationId, setConversationId] = useState<string | null>(() => loadConversationId(personaId));
+  const [summary, setSummary] = useState<AccountSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [dataSource, setDataSource] = useState<DataSource | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const { theme, toggle: toggleTheme } = useTheme();
@@ -42,42 +58,51 @@ export default function App() {
 
   useEffect(() => saveHistory(personaId, messages), [personaId, messages]);
   useEffect(() => savePersonaId(personaId), [personaId]);
+  useEffect(() => saveConversationId(personaId, conversationId), [personaId, conversationId]);
+
+  // Thẻ tóm tắt: tải lại khi đổi tài khoản hoặc bắt đầu cuộc trò chuyện mới
+  const [summaryVersion, setSummaryVersion] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setSummary(null);
+    setSummaryLoading(true);
+    fetchSummary(personaId)
+      .then((r) => {
+        if (cancelled) return;
+        setSummary(r.summary);
+        setDataSource(r.source);
+      })
+      .catch(() => undefined)
+      .finally(() => !cancelled && setSummaryLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [personaId, summaryVersion]);
 
   const send = useCallback(
-    async (text: string, image?: string) => {
-      const userMsg: ChatMessage = { id: uid(), role: 'user', content: text, image, createdAt: Date.now() };
-      const history = [...messages, userMsg];
-      setMessages(history);
+    async (text: string) => {
+      setMessages((m) => [...m, { id: uid(), role: 'user', content: text, createdAt: Date.now() }]);
       setIsTyping(true);
       const session = sessionRef.current;
-
-      // Demo thẻ cảnh báo
-      if (text.toLowerCase().includes(APP_CONFIG.alertTriggerKeyword)) {
-        await new Promise((r) => setTimeout(r, APP_CONFIG.mockDelayMs));
+      const reply = await replyTo(text, personaId, conversationId, (id, source) => {
         if (session !== sessionRef.current) return;
-        setMessages((m) => [...m, { id: uid(), role: 'assistant', content: DEMO_ALERT.title, kind: 'alert', alert: DEMO_ALERT, createdAt: Date.now() }]);
-        setIsTyping(false);
-        return;
-      }
-
-      let reply: string;
-      try {
-        reply = await sendMessage(history, personaId, image);
-      } catch {
-        reply = 'Xin lỗi, đã có lỗi khi kết nối. Bạn thử lại sau nhé.';
-      }
+        setConversationId(id);
+        setDataSource(source);
+      });
       if (session !== sessionRef.current) return;
-      setMessages((m) => [...m, { id: uid(), role: 'assistant', content: reply, createdAt: Date.now() }]);
+      setMessages((m) => [...m, { id: uid(), role: 'assistant', ...reply, createdAt: Date.now() }]);
       setIsTyping(false);
     },
-    [messages, personaId],
+    [personaId, conversationId],
   );
 
   const resetChat = useCallback((id: string) => {
     sessionRef.current += 1;
     clearHistory(id);
     setMessages([]);
+    setConversationId(null);
     setIsTyping(false);
+    setSummaryVersion((v) => v + 1);
   }, []);
 
   const handleSelectPersona = (id: string) => {
@@ -88,9 +113,12 @@ export default function App() {
     if (APP_CONFIG.clearChatOnPersonaSwitch) {
       clearHistory(personaId);
       clearHistory(id);
+      saveConversationId(personaId, null);
       setMessages([]);
+      setConversationId(null);
     } else {
       setMessages(loadHistory(id));
+      setConversationId(loadConversationId(id));
     }
     setPersonaId(id);
   };
@@ -102,8 +130,8 @@ export default function App() {
 
   return (
     <PhoneFrame>
-      <Header persona={persona} isTyping={isTyping} theme={theme} onToggleTheme={toggleTheme} onOpenPersonaPicker={() => setPickerOpen(true)} onNewChat={() => resetChat(personaId)} />
-      <SummaryCard key={persona.userId} persona={persona} />
+      <Header persona={persona} isTyping={isTyping} dataSource={dataSource} theme={theme} onToggleTheme={toggleTheme} onOpenPersonaPicker={() => setPickerOpen(true)} onNewChat={() => resetChat(personaId)} />
+      <SummaryCard key={persona.userId} persona={persona} summary={summary} loading={summaryLoading} />
       <ChatWindow persona={persona} messages={messages} isTyping={isTyping} onAlertAction={handleAlertAction} />
       <div className="bg-surface">
         <SuggestionChips suggestions={persona.suggestions} disabled={isTyping} onPick={(s) => send(s)} />
@@ -112,4 +140,27 @@ export default function App() {
       <PersonaPicker open={pickerOpen} currentId={personaId} onSelect={handleSelectPersona} onClose={() => setPickerOpen(false)} />
     </PhoneFrame>
   );
+}
+
+type Reply = Pick<ChatMessage, 'content' | 'kind' | 'alert'>;
+
+/** Lấy câu trả lời cho một tin nhắn; không bao giờ ném lỗi, lỗi được đổi thành câu tiếng Việt. */
+async function replyTo(
+  text: string,
+  userId: string,
+  conversationId: string | null,
+  onMeta: (conversationId: string | null, source: DataSource) => void,
+): Promise<Reply> {
+  // Demo thẻ cảnh báo, chưa nối backend
+  if (text.toLowerCase().includes(APP_CONFIG.alertTriggerKeyword)) {
+    await new Promise((r) => setTimeout(r, APP_CONFIG.mockDelayMs));
+    return { content: DEMO_ALERT.title, kind: 'alert', alert: DEMO_ALERT };
+  }
+  try {
+    const result = await sendMessage({ userId, message: text, conversationId });
+    onMeta(result.conversationId, result.source);
+    return { content: result.reply };
+  } catch (err) {
+    return { content: err instanceof ApiError ? err.message : GENERIC_ERROR };
+  }
 }

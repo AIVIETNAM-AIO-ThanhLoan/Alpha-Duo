@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { APP_CONFIG } from '../config';
 import type { AlertAction, ChatMessage, DemoAccount } from '../types';
 import { AssistantAvatar } from './Avatar';
 import MessageBubble from './MessageBubble';
 import TypingIndicator from './TypingIndicator';
-import { CloseIcon, SparkleIcon } from './icons';
+import { SparkleIcon } from './icons';
 
 interface Props {
   persona: DemoAccount;
@@ -15,7 +15,6 @@ interface Props {
 
 export default function ChatWindow({ persona, messages, isTyping, onAlertAction }: Props) {
   const endRef = useRef<HTMLDivElement>(null);
-  const [preview, setPreview] = useState<string | null>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -30,7 +29,7 @@ export default function ChatWindow({ persona, messages, isTyping, onAlertAction 
           <div className="space-y-3">
             <p className="text-center text-[11px] text-ink-subtle">Hôm nay</p>
             {messages.map((m) => (
-              <MessageBubble key={m.id} message={m} onAlertAction={onAlertAction} onImageClick={setPreview} />
+              <MessageBubble key={m.id} message={m} onAlertAction={onAlertAction} />
             ))}
             {isTyping && <TypingIndicator />}
           </div>
@@ -38,19 +37,6 @@ export default function ChatWindow({ persona, messages, isTyping, onAlertAction 
         <div ref={endRef} />
       </div>
 
-      {preview && (
-        <div
-          className="absolute inset-0 z-30 flex animate-fade-up items-center justify-center bg-black/80 p-4"
-          onClick={() => setPreview(null)}
-          role="dialog"
-          aria-label="Xem ảnh"
-        >
-          <button type="button" className="absolute right-3 top-3 rounded-full bg-white/20 p-2 text-white" aria-label="Đóng">
-            <CloseIcon />
-          </button>
-          <img src={preview} alt="Ảnh phóng to" className="max-h-full max-w-full rounded-xl object-contain" />
-        </div>
-      )}
     </div>
   );
 }

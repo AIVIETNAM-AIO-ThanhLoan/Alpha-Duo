@@ -10,35 +10,31 @@
 import type { DemoAccount } from '../types';
 import { buildAccount, type AccountSeed } from './generate';
 
-const SUGGESTIONS = ['Tháng này tôi tiêu bao nhiêu?', 'Ghi giúp: cafe 35k', 'Còn đủ tiền tới lương không?', 'Đọc hoá đơn giúp tôi'];
+const SUGGESTIONS = ['Còn đủ tiền tới lương không?', 'Tuần này phải trả gì?', 'Tháng này tôi tiêu bao nhiêu?', 'Bao giờ mình hết tiền?'];
 
 export const ACCOUNT_SEEDS: AccountSeed[] = [
   // ---------------------------------------------------------------- Minh
   {
     ui: {
-      userId: 'demo-minh',
+      userId: 'minh',
       initial: 'M',
       avatarClass: 'bg-sky-500',
       paydayLabel: 'Nhận trợ cấp',
       moneyUnit: 'đ',
       greeting:
-        'Yo Minh! 👋 Mình là trợ lý ví của bạn nè. Hỏi mình chi tiêu tháng này, ghi khoản mới hay chụp bill gửi mình đọc giùm cũng đc luôn 😎',
+        'Yo Minh! 👋 Mình là trợ lý ví của bạn nè. Hỏi mình còn đủ tiền tới lương ko, tuần này phải trả gì hay tháng này tiêu bao nhiêu nha 😎',
       suggestions: SUGGESTIONS,
       replies: {
         spending: [
           'Tháng này bạn đã chi **{spent}** rồi đó 😅\n\nTop khoản chi:\n{topList}\n\nNhớ chừa lại chút để cuối tháng không phải ăn mì gói nha 😉',
         ],
-        record: ['Okela, đã ghi **cafe 35.000đ** vào mục *Ăn uống* ☕✅\n\nVẫn trong hạn mức nha 👍'],
         enough: [
           'Còn **{balance}**, {days} ngày nữa mới có trợ cấp 🤔\n\nTức là mỗi ngày tiêu tối đa khoảng **{perDay}** thôi nha. Bớt order đồ ăn đêm là ổn liền 🙏',
         ],
-        receipt: ['Ok gửi mình ảnh hoá đơn đi, bấm nút 📎 bên trái ô chat để chọn ảnh hoặc chụp luôn nha 📸'],
-        image: [
-          'Đã nhận ảnh rồi nè 📸 (bản demo nên mình đọc giả lập thôi nha)\n\n- **Cửa hàng:** Quán Trà Chiều\n- **Tổng:** 65.000đ\n- **Mục:** Ăn uống 🧋\n\nMình ghi luôn vô sổ nha? 😄',
-        ],
+        upcoming: ['Lịch trả tiền tuần này mình phải hỏi máy chủ mới chắc được 🙏 Đang ở bản thử nên chưa xem được nha, chờ xíu xíu!'],
         greeting: ['Hello hello 👋 Cần gì cứ hỏi mình nha!'],
         fallback: [
-          'Hmm mình chưa hiểu lắm 😅 Bạn thử hỏi kiểu "tháng này tiêu bao nhiêu" hay "ghi giúp: cơm 40k" xem!',
+          'Hmm mình chưa hiểu lắm 😅 Bạn thử hỏi kiểu "tháng này tiêu bao nhiêu" hay "tuần này phải trả gì" xem!',
           'Đây là bản demo nên mình trả lời giả lập thôi nè 🤖 Bấm mấy gợi ý bên dưới thử đi!',
         ],
       },
@@ -48,8 +44,8 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
       displayName: 'Minh',
       age: 20,
       occupation: 'Sinh viên',
-      payday: 10,
-      monthlyIncome: 3_500_000,
+      payday: 5,
+      monthlyIncome: 4_500_000,
       isDemo: true,
       writingStyle: {
         tone: 'casual',
@@ -88,23 +84,19 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
   // ---------------------------------------------------------------- Lan
   {
     ui: {
-      userId: 'demo-lan',
+      userId: 'lan',
       initial: 'L',
       avatarClass: 'bg-emerald-500',
       paydayLabel: 'Ngày nhận lương',
       moneyUnit: 'đ',
-      greeting: 'Chào Lan. Tôi có thể tổng hợp chi tiêu, ghi khoản chi mới và đọc hoá đơn giúp bạn. Bạn cần gì?',
+      greeting: 'Chào Lan. Tôi có thể dự báo tiền tới kỳ lương, nhắc các khoản phải trả và tổng hợp chi tiêu giúp bạn. Bạn cần gì?',
       suggestions: SUGGESTIONS,
       replies: {
         spending: ['Chi tiêu tháng này: **{spent}** (≈ {spentPct}% thu nhập).\n\n{topList}'],
-        record: ['Đã ghi: **Cafe – 35.000đ** (Ăn uống).'],
         enough: [
           'Số dư: **{balance}**. Còn {days} ngày tới ngày lương.\n\nNgân sách an toàn: **~{perDay}/ngày**.',
         ],
-        receipt: ['Bạn gửi ảnh hoá đơn bằng nút đính kèm (📎) cạnh ô nhập nhé.'],
-        image: [
-          'Kết quả đọc hoá đơn (giả lập):\n\n- **Cửa hàng:** Siêu thị Xanh\n- **Tổng:** 486.000đ\n- **Mục:** Ăn uống\n\nXác nhận ghi khoản này?',
-        ],
+        upcoming: ['Lịch thanh toán tuần này cần dữ liệu từ máy chủ. Bản thử hiện chưa kết nối nên chưa xem được.'],
         greeting: ['Chào bạn. Tôi có thể giúp gì?'],
         fallback: [
           'Đây là bản demo, câu trả lời đang được giả lập. Bạn thử các gợi ý bên dưới nhé.',
@@ -117,7 +109,7 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
       displayName: 'Lan',
       age: 30,
       occupation: 'Nhân viên văn phòng',
-      payday: 5,
+      payday: 10,
       monthlyIncome: 18_000_000,
       isDemo: true,
       writingStyle: {
@@ -126,7 +118,7 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
         usesEmoji: false,
         usesAbbreviations: false,
         avgMessageLength: 50,
-        typicalPhrases: ['Cho tôi xem', 'Tổng bao nhiêu?', 'Ghi giúp'],
+        typicalPhrases: ['Cho tôi xem', 'Tổng bao nhiêu?', 'Nhắc tôi'],
       },
       recentMood: 'bình thường',
     },
@@ -159,29 +151,23 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
   // ---------------------------------------------------------------- Cô Hà
   {
     ui: {
-      userId: 'demo-ha',
+      userId: 'co-ha',
       initial: 'H',
       avatarClass: 'bg-amber-500',
       paydayLabel: 'Ngày nhận lương hưu',
       moneyUnit: 'đồng',
       greeting:
-        'Con chào cô Hà ạ. Con là trợ lý tài chính của cô. Cô cần con xem giúp tiền chi tiêu, ghi lại khoản mua bán hay đọc hoá đơn thì cô cứ nhắn cho con nhé ạ.',
+        'Con chào cô Hà ạ. Con là trợ lý tài chính của cô. Cô cần con xem tiền còn đủ tới kỳ lương hưu không, hay nhắc các khoản phải đóng thì cô cứ nhắn cho con nhé ạ.',
       suggestions: SUGGESTIONS,
       replies: {
         spending: [
           'Dạ, tháng này cô đã chi tổng cộng **{spent}** ạ.\n\nCon tóm tắt giúp cô như sau:\n{topList}\n\nCô cần con xem kỹ khoản nào thì cô cứ hỏi con nhé ạ.',
         ],
-        record: [
-          'Dạ, con đã ghi lại khoản **cà phê 35.000 đồng** vào mục ăn uống cho cô rồi ạ. Cô cần ghi thêm khoản nào nữa thì cô cứ nhắn con nhé.',
-        ],
         enough: [
           'Dạ, hiện tại cô còn **{balance}**, và còn {days} ngày nữa là tới ngày nhận lương hưu ạ.\n\nNhư vậy mỗi ngày cô có thể chi khoảng **{perDay}** mà vẫn yên tâm ạ.',
         ],
-        receipt: [
-          'Dạ, cô bấm vào nút hình kẹp giấy (📎) ở bên trái ô nhập chữ, rồi chọn "Chụp ảnh" để chụp hoá đơn gửi con nhé ạ.',
-        ],
-        image: [
-          'Dạ, con đã nhận được ảnh của cô ạ. (Đây là bản thử nên con đọc giả lập thôi ạ.)\n\n- **Cửa hàng:** Tạp hoá Bình An\n- **Tổng tiền:** 215.000 đồng\n- **Mục:** Ăn uống\n\nCô có muốn con ghi khoản này vào sổ không ạ?',
+        upcoming: [
+          'Dạ, để xem các khoản phải đóng tuần này con cần kết nối máy chủ ạ. Bản thử hiện chưa kết nối nên con chưa xem được, cô thông cảm cho con nhé.',
         ],
         greeting: ['Dạ, con chào cô ạ. Cô cần con giúp gì ạ?'],
         fallback: [
@@ -194,13 +180,13 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
     profile: {
       displayName: 'Cô Hà',
       age: 55,
-      occupation: 'Nội trợ, buôn bán nhỏ',
-      payday: 1,
+      occupation: 'Giáo viên đã nghỉ hưu',
+      payday: 5,
       monthlyIncome: 6_500_000,
       isDemo: true,
       writingStyle: {
         tone: 'polite',
-        addressing: 'cô - con',
+        addressing: 'con - cô',
         usesEmoji: false,
         usesAbbreviations: false,
         avgMessageLength: 70,
