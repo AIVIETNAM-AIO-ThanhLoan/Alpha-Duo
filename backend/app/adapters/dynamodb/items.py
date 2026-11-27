@@ -14,8 +14,10 @@ from app.domain.models import (
     RecurringExpense,
     Reminder,
     ReminderStatus,
+    Tone,
     Transaction,
     TxType,
+    WritingStyle,
 )
 
 Item = Mapping[str, object]
@@ -45,12 +47,42 @@ def _optional_str(item: Item, key: str) -> str | None:
     return _str(item, key) if key in item else None
 
 
+def _bool(item: Item, key: str) -> bool:
+    value = item.get(key, False)
+    if not isinstance(value, bool):
+        raise InvalidRecordError(f"{key} must be a boolean")
+    return value
+
+
+def _phrases(item: Item) -> tuple[str, ...]:
+    value = item.get("typicalPhrases", [])
+    if not isinstance(value, list) or not all(isinstance(p, str) for p in value):
+        raise InvalidRecordError("typicalPhrases must be a list of strings")
+    return tuple(value)
+
+
+def _style(item: Item) -> WritingStyle:
+    raw = item.get("writingStyle")
+    if raw is None:
+        return WritingStyle()
+    if not isinstance(raw, Mapping):
+        raise InvalidRecordError("writingStyle must be a map")
+    return WritingStyle(
+        tone=Tone(_str(raw, "tone")),
+        addressing=_str(raw, "addressing"),
+        uses_emoji=_bool(raw, "usesEmoji"),
+        uses_abbreviations=_bool(raw, "usesAbbreviations"),
+        typical_phrases=_phrases(raw),
+    )
+
+
 def profile_from_item(user_id: str, item: Item) -> Profile:
     return Profile(
         user_id=user_id,
         display_name=_str(item, "displayName"),
         balance=_int(item, "balance"),
         payday=_int(item, "payday"),
+        style=_style(item),
     )
 
 
