@@ -1,159 +1,215 @@
 # Mô hình dữ liệu DynamoDB – Ví Bạn
 
-> Giai đoạn hiện tại **chỉ là thiết kế**: ứng dụng chưa kết nối DynamoDB. Giao diện dùng dữ liệu mẫu sinh trong `src/data/personas.ts`, có cùng cấu trúc với mô hình dưới đây.
+> **File dùng chung.** Sửa phải báo bên kia. Cập nhật 27/11/2026 theo phạm vi mới.
+>
+> **Nguồn chuẩn:** dữ liệu mẫu `scripts/seed-data.json`, sinh bởi `scripts/seed/generate.py`. Mọi thuộc tính dưới đây đều có trong file đó, trừ những chỗ ghi "chưa dùng trong dữ liệu mẫu".
 
 ## 1. Tổng quan
 
-- **Một bảng duy nhất** (single-table design) tên **`ViBan`**.
-- Khoá chính gồm:
-  - `PK` (partition key, string)
-  - `SK` (sort key, string)
-- Mọi bản ghi của một người dùng có **chung `PK = USER#<userId>`**. Loại bản ghi được phân biệt bằng **tiền tố của `SK`**. Nhờ vậy:
-  - Một truy vấn `Query` lấy được mọi dữ liệu của một người.
-  - Giao dịch, tin nhắn và cảnh báo tự sắp xếp theo thời gian, vì thời gian ISO nằm ngay trong `SK`.
-- **Chế độ provisioned capacity: 5 RCU / 5 WCU**, chưa có GSI. Mức này nằm trong gói miễn phí vĩnh viễn của DynamoDB (25 RCU, 25 WCU, 25 GB lưu trữ mỗi tài khoản AWS).
-- Mỗi item có thêm thuộc tính `entityType` (`PROFILE`, `TX`, `CONTACT`, `MSG`, `ALERT`) để dễ lọc khi xem dữ liệu hoặc xuất báo cáo.
+**Bảng**
+- Một bảng duy nhất (single-table design) tên **`ViBan`**.
+- Khoá chính: `PK` (partition key, string) + `SK` (sort key, string).
+- Chế độ provisioned **5 RCU / 5 WCU**, chưa có GSI. Mức này nằm trong gói miễn phí vĩnh viễn của DynamoDB (25 RCU, 25 WCU, 25 GB).
 
-**Quy ước chung**
+**Cách tổ chức**
+- Mọi bản ghi của một người dùng có chung `PK = USER#<userId>`. Loại bản ghi phân biệt bằng tiền tố của `SK`.
+- Nhờ vậy một `Query` theo `PK` lấy được mọi dữ liệu của một người.
+- Giao dịch, nhắc thanh toán, tin nhắn tự sắp theo thời gian, vì ngày giờ nằm ngay trong `SK`.
+- Mỗi item có thêm `entityType`: `PROFILE`, `RECUR`, `REMIND`, `TX`, `CONV`, `MSG`.
 
-- **Tiền:** số nguyên, đơn vị **đồng**, luôn dương. Tiền vào hay ra do `type` quyết định.
-- **Thời gian:** chuỗi ISO 8601 UTC, ví dụ `2026-11-20T03:15:00.000Z`. Chuỗi ISO cùng định dạng sắp xếp theo chữ cái cũng là theo thời gian.
-- **Ảnh:** lưu trên **S3**. DynamoDB chỉ lưu `imageKey`.
+**Quy ước**
 
-Kiểu TypeScript nằm ở `src/types/models.ts`. Hàm tạo khoá nằm ở `src/types/keys.ts`.
+| Loại | Quy ước |
+|---|---|
+| Tiền | Số nguyên **đồng**, luôn dương. Thu hay chi do `type` quyết định. Không dùng số thực |
+| Thời điểm | ISO 8601 **giờ Việt Nam**: `2026-11-24T23:15:00+07:00`. Mọi thời điểm cùng múi `+07:00` nên so sánh chuỗi cũng là so sánh thời gian |
+| Ngày | `YYYY-MM-DD`, ví dụ `2026-11-26` |
+| Danh mục | Mã tiếng Anh, xem mục 5 |
+| Tài khoản mẫu | `userId` là `minh`, `lan`, `co-ha` |
+
+**Không còn trong phạm vi** (đã bỏ so với bản trước): người nhận (`CONTACT#`), cảnh báo rủi ro (`ALERT#`), ảnh hoá đơn (`imageKey`), giao dịch chuyển khoản (`type = transfer`).
 
 ## 2. Các loại bản ghi
 
-| Loại bản ghi | PK | SK | Thuộc tính chính |
+| Loại | PK | SK | Thuộc tính |
 |---|---|---|---|
-| Hồ sơ người dùng | `USER#<userId>` | `PROFILE` | displayName, age, occupation, balance, payday, monthlyIncome, isDemo, writingStyle (map), spendingHabits (map), recentMood, moodUpdatedAt |
-| Giao dịch | `USER#<userId>` | `TX#<occurredAt ISO>#<txId>` | type, amount, category, contactId, merchant, note, source, status |
-| Người nhận | `USER#<userId>` | `CONTACT#<contactId>` | name, accountNumber, bankName, relation, isTrusted |
-| Tin nhắn | `USER#<userId>` | `CONV#<convId>#MSG#<createdAt ISO>` | role, content, imageKey, detectedMood |
-| Cảnh báo rủi ro | `USER#<userId>` | `ALERT#<createdAt ISO>#<alertId>` | txId, riskScore, reasons, action, userResponse, styleMatch |
+| Hồ sơ | `USER#<userId>` | `PROFILE` | displayName, age, occupation, balance, payday, monthlyIncome, isDemo, writingStyle, spendingHabits, recentMood, moodUpdatedAt |
+| Khoản cố định | `USER#<userId>` | `RECUR#<recurId>` | recurId, name, amount, cycle, dueDay hoặc dueWeekday, category, active |
+| Nhắc thanh toán | `USER#<userId>` | `REMIND#<dueDate>#<recurId>` | recurId, dueDate, amount, status |
+| Giao dịch | `USER#<userId>` | `TX#<occurredAt>#<txId>` | txId, occurredAt, type, amount, category, merchant, note, recurId, source, status |
+| Cuộc trò chuyện | `USER#<userId>` | `CONV#<convId>` | convId, title, createdAt |
+| Tin nhắn | `USER#<userId>` | `CONV#<convId>#MSG#<createdAt>` | convId, createdAt, role, content |
 
-### 2.1. Hồ sơ người dùng (`UserProfile`)
+Ví dụ `SK` thật trong dữ liệu mẫu:
+- `RECUR#rent`
+- `REMIND#2026-11-10#wifi`
+- `TX#2026-10-15T06:16:00+07:00#tx-001`
+- `CONV#conv-001`
+- `CONV#conv-001#MSG#2026-11-24T23:00:00+07:00`
+
+### 2.1. Hồ sơ người dùng (`PROFILE`)
 
 | Thuộc tính | Kiểu | Ghi chú |
 |---|---|---|
-| displayName | string | Tên hiển thị |
+| displayName | string | Tên hiển thị, ví dụ "Cô Hà" |
 | age | number | |
-| occupation | string | Nghề nghiệp |
+| occupation | string | |
 | balance | number | Số dư hiện tại (đồng) |
-| payday | number | Ngày nhận lương/trợ cấp trong tháng (1–31) |
+| payday | number | Ngày nhận lương trong tháng, 1–31. Lớn hơn số ngày của tháng thì lấy ngày cuối tháng |
 | monthlyIncome | number | Thu nhập hằng tháng (đồng) |
 | isDemo | boolean | `true` với tài khoản mẫu |
-| writingStyle | map | Văn phong nhắn tin: `tone` (casual/neutral/polite), `addressing` (cách xưng hô, dạng "trợ lý tự xưng - gọi người dùng", ví dụ "con - cô"), `usesEmoji`, `usesAbbreviations`, `avgMessageLength`, `typicalPhrases` |
-| spendingHabits | map | Thói quen chi tiêu: `topCategories`, `avgDailySpend`, `typicalMaxTx`, `activeHours` [giờ bắt đầu, giờ kết thúc] |
-| recentMood | string | Tâm trạng gần nhất, ví dụ "vui", "lo lắng" |
-| moodUpdatedAt | string (ISO) | |
+| writingStyle | map | Văn phong, xem bên dưới |
+| spendingHabits | map | Thói quen chi tiêu, xem bên dưới |
+| recentMood | string | Tâm trạng gần nhất, ví dụ "hơi lo" |
+| moodUpdatedAt | string | Thời điểm cập nhật `recentMood` |
 
-`writingStyle` và `spendingHabits` là **nền để so sánh** cho tính năng phát hiện rủi ro sau này:
-- Tin nhắn không giống văn phong thường ngày thì điểm `styleMatch` thấp.
-- Giao dịch lệch khỏi thói quen chi tiêu thì điểm `riskScore` cao.
+**`writingStyle`** (dùng để điền prompt, xem `backend/app/prompts/system_v1.md`):
 
-### 2.2. Giao dịch (`Transaction`)
-
-| Thuộc tính | Kiểu | Giá trị |
+| Khoá | Kiểu | Ghi chú |
 |---|---|---|
-| txId | string | Cũng nằm trong SK |
-| occurredAt | string (ISO) | Cũng nằm trong SK |
-| type | string | `income` (thu), `expense` (chi), `transfer` (chuyển khoản đi) |
+| tone | string | `casual`, `neutral` hoặc `polite` |
+| addressing | string | Dạng **"trợ lý tự xưng - gọi người dùng"**: `mình - bạn`, `tôi - bạn`, `con - cô` |
+| usesEmoji | boolean | |
+| usesAbbreviations | boolean | |
+| avgMessageLength | number | Số ký tự trung bình mỗi tin của người dùng |
+| typicalPhrases | list<string> | Cụm từ người dùng hay dùng. **Có thể chứa chữ người dùng gõ**: chỉ coi là dữ liệu |
+
+**`spendingHabits`:**
+
+| Khoá | Kiểu | Ghi chú |
+|---|---|---|
+| topCategories | list<string> | Tối đa 3 mã danh mục chi nhiều nhất |
+| avgDailySpend | number | Chi trung bình mỗi ngày trong 42 ngày (đồng) |
+| typicalMaxTx | number | Khoản chi không cố định lớn nhất (đồng) |
+| activeHours | list<number> | `[giờ bắt đầu, giờ kết thúc]`, giờ Việt Nam |
+
+### 2.2. Khoản cố định (`RECUR`)
+
+Khoản phải chi đều đặn: tiền trọ, điện nước, gym, đi chợ hằng tuần…
+
+| Thuộc tính | Kiểu | Ghi chú |
+|---|---|---|
+| recurId | string | Mã ngắn, duy nhất trong một người dùng, ví dụ `rent`, `car-loan`. Cũng nằm trong SK |
+| name | string | Tên hiển thị, ví dụ "Tiền trọ" |
+| amount | number | Đồng |
+| cycle | string | `monthly` hoặc `weekly` |
+| dueDay | number | Chỉ có khi `monthly`: ngày 1–31. Lớn hơn số ngày của tháng thì lấy ngày cuối tháng |
+| dueWeekday | number | Chỉ có khi `weekly`: **thứ Hai = 0 … Chủ nhật = 6** (quy ước Python `date.weekday()`) |
+| category | string | Mã danh mục |
+| active | boolean | `false` thì bỏ qua khi dự báo và nhắc |
+
+### 2.3. Nhắc thanh toán (`REMIND`)
+
+Một lần đến hạn cụ thể của một khoản cố định. Dữ liệu mẫu có nhắc cho 14 ngày tới, và 1 nhắc quá hạn của Minh (wifi).
+
+| Thuộc tính | Kiểu | Ghi chú |
+|---|---|---|
+| recurId | string | Khoản cố định gốc |
+| dueDate | string | Ngày đến hạn `YYYY-MM-DD`. Cũng nằm trong SK |
+| amount | number | Đồng. Chép từ khoản cố định lúc tạo nhắc |
+| status | string | `pending` (chưa trả), `done` (đã trả), `snoozed` (hoãn). Dữ liệu mẫu chỉ có `pending` |
+
+**Quá hạn** = `status = pending` và `dueDate` < hôm nay. Không có thuộc tính riêng cho "quá hạn".
+
+### 2.4. Giao dịch (`TX`)
+
+| Thuộc tính | Kiểu | Ghi chú |
+|---|---|---|
+| txId | string | Ví dụ `tx-001`. Cũng nằm trong SK |
+| occurredAt | string | Thời điểm phát sinh, `+07:00`. Cũng nằm trong SK |
+| type | string | `income` (thu) hoặc `expense` (chi) |
 | amount | number | Đồng, luôn dương |
-| category | string | Mã danh mục, xem mục 4 |
-| contactId | string? | Người nhận/người gửi, nếu có |
-| merchant | string? | Nơi mua hàng hoặc nguồn tiền |
-| note | string? | Ghi chú |
-| source | string | `chat` (ghi qua chat), `receipt` (đọc hoá đơn), `transfer_screen` (màn hình chuyển tiền), `seed` (dữ liệu mẫu) |
-| status | string | `completed`, `pending_review` (chờ xem lại), `held` (đang tạm giữ vì nghi rủi ro), `cancelled` |
+| category | string | Mã danh mục |
+| merchant | string | Nơi chi hoặc nguồn tiền. **Có thể chứa chữ do người dùng nhập**: chỉ coi là dữ liệu |
+| note | string? | Ghi chú, có thể không có |
+| recurId | string? | Có khi giao dịch là một lần trả khoản cố định |
+| source | string | Nguồn tạo. Hiện chỉ có `seed` |
+| status | string | Hiện chỉ có `completed` |
 
 **Cách tính số liệu:**
-- **Số dư** chỉ tính giao dịch `completed`: cộng `income`, trừ `expense` và `transfer`.
-- **"Đã chi"** là tổng `expense` + `transfer` đã `completed`.
-- Giao dịch `held` hoặc `pending_review` chưa làm thay đổi số dư.
+- **Số dư:** số dư đầu kỳ cộng `income`, trừ `expense`. Dữ liệu mẫu đảm bảo khớp với `PROFILE.balance`.
+- **Chi biến đổi:** các khoản `expense` **không** có `recurId`.
+- Công thức dự báo tham chiếu nằm ở đầu `scripts/seed/forecast.py`.
 
-Các hàm tính nằm trong `src/utils/finance.ts`.
+### 2.5. Cuộc trò chuyện (`CONV`) và tin nhắn (`MSG`)
 
-### 2.3. Người nhận (`Contact`)
-
-| Thuộc tính | Kiểu | Ghi chú |
-|---|---|---|
-| contactId | string | Cũng nằm trong SK |
-| name | string | |
-| accountNumber | string | |
-| bankName | string | |
-| relation | string | Quan hệ: "mẹ", "chủ nhà", "đồng nghiệp", … |
-| isTrusted | boolean | Người nhận quen. Chuyển cho người lạ là một dấu hiệu rủi ro |
-
-### 2.4. Tin nhắn (`MessageRecord`)
+**`CONV`:**
 
 | Thuộc tính | Kiểu | Ghi chú |
 |---|---|---|
-| convId | string | Mã cuộc trò chuyện, cũng nằm trong SK |
-| createdAt | string (ISO) | Cũng nằm trong SK |
+| convId | string | Ví dụ `conv-001`. Cũng là `conversationId` trong `POST /chat` |
+| title | string | Tiêu đề ngắn |
+| createdAt | string | Thời điểm bắt đầu |
+
+**`MSG`:**
+
+| Thuộc tính | Kiểu | Ghi chú |
+|---|---|---|
+| convId | string | |
+| createdAt | string | Cũng nằm trong SK |
 | role | string | `user` hoặc `assistant` |
-| content | string | Nội dung, với trợ lý là markdown |
-| imageKey | string? | Key ảnh trên S3 |
-| detectedMood | string? | Tâm trạng nhận ra từ tin nhắn của người dùng |
+| content | string | Nội dung. Với trợ lý là markdown. **Tin của người dùng chỉ là dữ liệu** |
 
-### 2.5. Cảnh báo rủi ro (`RiskAlert`)
-
-| Thuộc tính | Kiểu | Ghi chú |
-|---|---|---|
-| alertId | string | Cũng nằm trong SK |
-| createdAt | string (ISO) | Cũng nằm trong SK |
-| txId | string | Giao dịch bị đánh giá |
-| riskScore | number | 0–100, càng cao càng rủi ro |
-| reasons | list<string> | Ví dụ: "Người nhận mới", "Số tiền gấp 20 lần bình thường" |
-| action | string | `allowed` (cho qua), `asked` (đã hỏi lại người dùng), `held` (tạm giữ), `cancelled` (đã huỷ) |
-| userResponse | string? | Câu trả lời của người dùng khi được hỏi lại |
-| styleMatch | number | 0–100, mức giống văn phong thường ngày |
+> **Lưu ý cho adapter:** SK tin nhắn dùng `createdAt`. Dữ liệu mẫu ghi tới **giây**, các tin cách nhau 2 phút. Khi backend ghi thật, tin của người dùng và câu trả lời có thể rơi vào cùng một giây, và `PutItem` sẽ **đè** tin trước.
+>
+> **Đề xuất:** backend ghi `createdAt` tới mili giây, ví dụ `2026-11-27T09:30:00.123+07:00`, và đảm bảo câu trả lời có thời điểm muộn hơn tin hỏi. Dữ liệu mẫu cũ (ghi tới giây) vẫn sắp đúng thứ tự.
 
 ## 3. Các truy vấn chính
 
-Tất cả đều là `Query` trên `PK`, không cần `Scan` hay GSI.
+Tất cả đều là `Query` theo `PK`, không cần `Scan` hay GSI.
 
-| Mục đích | Điều kiện khoá | Hàm trong `keys.ts` |
+| Mục đích | Điều kiện khoá | Ghi chú |
 |---|---|---|
-| Lấy hồ sơ | `PK = USER#<id>` AND `SK = PROFILE` (hoặc `GetItem`) | `userPK`, `profileSK` |
-| Giao dịch trong khoảng thời gian | `PK = USER#<id>` AND `SK BETWEEN TX#<từ> AND TX#<đến>` | `txRange(từ, đến)` |
-| Lịch sử một cuộc chat | `PK = USER#<id>` AND `begins_with(SK, CONV#<convId>#)` | `convPrefix(convId)` |
-| Danh sách cảnh báo | `PK = USER#<id>` AND `begins_with(SK, ALERT#)` | `SK_PREFIX.ALERT` |
-| Danh sách người nhận | `PK = USER#<id>` AND `begins_with(SK, CONTACT#)` | `SK_PREFIX.CONTACT` |
+| Lấy hồ sơ | `PK = USER#<id>` AND `SK = PROFILE` | Hoặc `GetItem` |
+| Danh sách khoản cố định | `PK = USER#<id>` AND `begins_with(SK, "RECUR#")` | Lọc `active = true` trong code |
+| Nhắc trong khoảng ngày | `PK = USER#<id>` AND `SK BETWEEN "REMIND#<từ>" AND "REMIND#<đến>~"` | Ví dụ 7 ngày tới |
+| Nhắc quá hạn | `PK = USER#<id>` AND `SK BETWEEN "REMIND#" AND "REMIND#<hôm nay>"` | Lấy đúng các nhắc có `dueDate` < hôm nay (SK của hôm nay dài hơn cận trên nên bị loại). Lọc `status = pending` trong code |
+| Giao dịch trong khoảng thời gian | `PK = USER#<id>` AND `SK BETWEEN "TX#<từ>" AND "TX#<đến>~"` | Ví dụ 28 ngày gần nhất cho `dailyVariable` |
+| Lịch sử một cuộc chat | `PK = USER#<id>` AND `begins_with(SK, "CONV#<convId>#MSG#")` | Không lấy bản ghi `CONV#<convId>` |
+| Thông tin cuộc chat | `PK = USER#<id>` AND `SK = CONV#<convId>` | `GetItem` |
 
-**Lưu ý khi lọc giao dịch theo khoảng thời gian:** SK có hậu tố `#<txId>`, nên chuỗi `TX#<đến>` đứng trước mọi giao dịch có `occurredAt` đúng bằng `<đến>`. Hàm `txRange` thêm ký tự `￿` vào cận trên để không bỏ sót các giao dịch này.
+**Vì sao cận trên có thêm `~`:** SK còn đuôi `#<txId>` hoặc `#<recurId>`. Nếu chỉ dùng `"TX#<đến>"` làm cận trên thì sẽ sót các giao dịch có thời điểm đúng bằng `<đến>`. Ký tự `~` đứng sau mọi chữ, số và `#`, `-`, `+`, `:`, `.` theo thứ tự byte, nên nối thêm `~` là đủ.
 
-**Mới nhất trước:** thêm `ScanIndexForward: false`. Ví dụ: lấy 20 giao dịch gần nhất, hoặc 50 tin nhắn cuối của cuộc chat.
+**Mới nhất trước:** dùng `ScanIndexForward=False`, ví dụ để lấy 20 tin gần nhất của cuộc chat.
 
-Ví dụ với AWS SDK v3 (`@aws-sdk/lib-dynamodb`), để tham khảo cho backend sau này:
+Ví dụ với `boto3` (Python, chỉ để tham khảo cho adapter):
 
-```ts
-import { QueryCommand } from '@aws-sdk/lib-dynamodb';
-import { TABLE_NAME, txRange, userPK } from '../src/types/keys';
+```python
+from boto3.dynamodb.conditions import Key
 
-// Giao dịch tháng 11/2026
-const { from, to } = txRange('2026-11-01T00:00:00.000Z', '2026-11-30T23:59:59.999Z');
-await doc.send(
-  new QueryCommand({
-    TableName: TABLE_NAME,
-    KeyConditionExpression: 'PK = :pk AND SK BETWEEN :from AND :to',
-    ExpressionAttributeValues: { ':pk': userPK('demo-minh'), ':from': from, ':to': to },
-  }),
-);
+# Giao dịch 28 ngày gần nhất của Minh (hôm nay 2026-11-27)
+table.query(
+    KeyConditionExpression=Key("PK").eq("USER#minh")
+    & Key("SK").between("TX#2026-10-30", "TX#2026-11-26~"),
+)
 
-// Lịch sử cuộc chat, cũ → mới
-await doc.send(
-  new QueryCommand({
-    TableName: TABLE_NAME,
-    KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
-    ExpressionAttributeValues: { ':pk': userPK('demo-minh'), ':prefix': 'CONV#c1#' },
-  }),
-);
+# Lịch sử cuộc chat, cũ → mới
+table.query(
+    KeyConditionExpression=Key("PK").eq("USER#minh")
+    & Key("SK").begins_with("CONV#conv-001#MSG#"),
+)
 ```
 
-## 4. Danh mục chi tiêu
+Theo `CLAUDE.md`, hàm `async` không gọi `boto3` trực tiếp: phải bọc bằng `asyncio.to_thread`.
 
-Danh mục là **hằng số trong code** (`src/data/categories.ts`), không lưu trong bảng. Giao dịch chỉ lưu mã danh mục.
+## 4. Ai đọc, ai ghi
+
+Quyền DynamoDB tối thiểu cho từng tool (quy tắc an toàn số 3 trong `CLAUDE.md`):
+
+| Thành phần | Đọc | Ghi |
+|---|---|---|
+| `runway` | PROFILE, RECUR, TX | – |
+| `recurring_expenses` | RECUR, REMIND | – |
+| `reminders` (giai đoạn 2) | RECUR, REMIND | REMIND (`status`) |
+| `profile` (giai đoạn 2) | PROFILE, MSG | PROFILE (`writingStyle`, `spendingHabits`, `recentMood`) |
+| Lớp API (`/chat`) | PROFILE (điền prompt), CONV, MSG | CONV, MSG |
+| `GET /summary` | PROFILE, RECUR, TX | – |
+
+## 5. Danh mục chi tiêu
+
+Danh mục là **hằng số trong code**, không lưu trong bảng. Danh sách giống nhau ở:
+- `scripts/seed/personas.py` (`CATEGORY_IDS`)
+- `src/data/categories.ts` (kèm tên và icon)
 
 | Mã | Tên | Icon |
 |---|---|---|
@@ -167,9 +223,9 @@ Danh mục là **hằng số trong code** (`src/data/categories.ts`), không lư
 | income | Thu nhập | 💰 |
 | other | Khác | 📦 |
 
-## 5. Tạo bảng và dữ liệu mẫu
+## 6. Tạo bảng và nạp dữ liệu mẫu
 
-Tạo bảng bằng AWS CLI:
+**Tạo bảng** bằng AWS CLI. Thường tạo qua `template.yaml` (SAM) thì sẽ tương đương:
 
 ```bash
 aws dynamodb create-table \
@@ -179,30 +235,20 @@ aws dynamodb create-table \
   --provisioned-throughput ReadCapacityUnits=5,WriteCapacityUnits=5
 ```
 
-**Dữ liệu mẫu:** `scripts/seed-data.json` chứa 3 tài khoản demo:
-
-| userId | Người dùng |
-|---|---|
-| `demo-minh` | Minh, 20 tuổi, sinh viên |
-| `demo-lan` | Lan, 30 tuổi, nhân viên văn phòng |
-| `demo-ha` | Cô Hà, 55 tuổi |
-
-- Mỗi tài khoản có 1 hồ sơ, 3 người nhận (ít nhất 1 người tin cậy) và khoảng 30 giao dịch trong 6 tuần.
-- Mỗi phần tử trong `items` là một item hoàn chỉnh (có `PK`, `SK`, `entityType`), ở dạng JSON thường. Có thể nạp bằng `BatchWriteCommand` của `DynamoDBDocumentClient`, tối đa 25 item mỗi lần.
-- Dữ liệu có một vài tình huống sẵn để thử tính năng cảnh báo sau này:
-  - Minh có một giao dịch `pending_review` chuyển cho shop online lạ.
-  - Cô Hà có một giao dịch `held` 15 triệu chuyển cho người lạ tự xưng nhân viên ngân hàng.
-
-**Tạo lại file seed:** ngày tháng trong dữ liệu mẫu tính lùi từ hôm nay. Để tạo lại file seed theo ngày hiện tại:
+**Dữ liệu mẫu**
+- `scripts/seed-data.json` là **danh sách item JSON thường**, không phải dạng có kiểu của DynamoDB. Mỗi item đã có `PK`, `SK`, `entityType`.
+- Nạp được thẳng bằng `table.batch_writer()` của `boto3`.
+- Có 177 item cho 3 tài khoản.
+- Ngày tháng tính lùi từ ngày chạy bộ sinh. Trước khi nạp nên sinh lại theo ngày hiện tại:
 
 ```bash
-npm run seed:export
+.venv/bin/python -m scripts.seed --today 2026-11-27
 ```
 
-Dữ liệu sinh từ cùng nguồn với giao diện (`src/data/personas.ts`) và có seed cố định. Vì vậy chạy trong cùng một ngày sẽ ra đúng số liệu giao diện đang hiển thị.
+- Hồ sơ, kịch bản và đáp án của từng người: `docs/sample-personas.md`.
 
-## 6. Hướng mở rộng (chưa làm)
+## 7. Để sau (chưa làm)
 
-- **GSI theo `contactId`:** tìm mọi giao dịch với một người nhận.
-- **TTL cho tin nhắn cũ:** tự xoá tin nhắn quá hạn để tiết kiệm dung lượng.
-- **Cập nhật `balance` an toàn khi ghi giao dịch:** dùng `TransactWriteItems` để ghi giao dịch và cập nhật số dư trong cùng một thao tác.
+- **Bản ghi chống chạy trùng `requestId`** của `POST /chat` (hợp đồng API giữ 10 phút). Ví dụ `SK = REQ#<requestId>`, kèm thuộc tính TTL. Nhã quyết khi làm lớp an toàn.
+- **TTL cho tin nhắn cũ.**
+- **Cập nhật `balance` an toàn khi có tool ghi giao dịch:** dùng `TransactWriteItems`. Hiện chưa có tool nào ghi giao dịch.
