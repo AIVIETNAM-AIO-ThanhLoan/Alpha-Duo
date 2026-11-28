@@ -15,6 +15,15 @@ def user_pk(user_id: str) -> str:
     return f"USER#{user_id}"
 
 
+def conv_sk(conversation_id: str) -> str:
+    return f"CONV#{conversation_id}"
+
+
+def msg_prefix(conversation_id: str) -> str:
+    """Message keys only, so a query never returns the CONV#<id> record itself."""
+    return f"CONV#{conversation_id}#MSG#"
+
+
 def tx_range(start: date, end: date) -> tuple[str, str]:
     """SK bounds for transactions on Vietnam-local days start..end, both inclusive.
 
