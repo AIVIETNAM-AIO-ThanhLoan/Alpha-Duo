@@ -56,3 +56,36 @@ def test_no_gap_left_before_punctuation() -> None:
     tidy = tidy_reply("Tiền sẽ hết vào **29/11** 😱, trước lương 6 ngày 😢.", serious_mode=False)
 
     assert tidy == "Tiền sẽ hết vào **29/11**, trước lương 6 ngày."
+
+
+def test_bullets_hard_capped_with_overdue_first() -> None:
+    reply = (
+        "Tuần này:\n- Tiền trọ **1.800.000đ** 03/12\n- Gói nhạc **45.000đ** 15/12\n"
+        "- Xăng xe **100.000đ** 30/11\n- Wifi **100.000đ** quá hạn từ 10/11\n- ghi chú thêm"
+    )
+
+    lines = [line for line in tidy_reply(reply, serious_mode=False).splitlines() if line]
+
+    bullets = [line for line in lines if line.startswith("- ")]
+    assert len(bullets) == 3
+    assert any("quá hạn" in b for b in bullets)
+    assert "- ghi chú thêm" not in bullets
+
+
+def test_rushed_question_gets_two_plain_sentences_with_the_numbers() -> None:
+    reply = (
+        "Chào bạn nha. Mình xem rồi đây.\n- Số dư **272.499đ**.\n"
+        "- Hết tiền **29/11**, trước lương 6 ngày.\nCố lên nhé."
+    )
+
+    tidy = tidy_reply(reply, serious_mode=False, question="nhanh nha bn tiền?? sắp hết chưa")
+
+    assert "**272.499đ**" in tidy and "**29/11**" in tidy
+    assert "- " not in tidy and "\n" not in tidy
+    assert "Chào bạn" not in tidy
+
+
+def test_not_rushed_without_hurry_words() -> None:
+    reply = "Câu một. Câu hai. Câu ba."
+
+    assert tidy_reply(reply, serious_mode=False, question="còn đủ tiền tới lương không") == reply

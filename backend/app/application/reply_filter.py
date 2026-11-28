@@ -2,8 +2,9 @@
 
 Small models (Amazon Nova Lite) do not always follow the prompt's form rules, so the ones code
 can enforce without touching meaning are enforced here: no emoji when the reply is about money
-running out, an overdue payment, or serious mode; no markdown headings; a cap on sentences.
-Sentences that carry numbers are always kept, so no figure is ever dropped.
+running out, an overdue payment, or serious mode; no markdown headings; a cap on sentences
+and bullets, tighter when the user is in a hurry. Lines with numbers are kept first, so the
+key figures (balance, shortfall, overdue payments) are not the ones dropped.
 """
 
 import re
@@ -11,6 +12,7 @@ import re
 MAX_SENTENCES = 4
 MAX_SENTENCES_WITH_NUMBERS = 6
 MAX_BULLETS = 3
+RUSHED_MAX_SENTENCES = 2
 
 # Escapes in a raw string so the emoji ranges stay readable (re handles \u and \U).
 _EMOJI = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")
@@ -21,6 +23,8 @@ _DIGIT = re.compile(r"\d")
 _SPACE_BEFORE_PUNCT = re.compile(r"\s+([,.!?…;:])")
 # Money running out, a shortfall or an overdue payment: no emoji, whatever the profile says.
 _SERIOUS = re.compile(r"hết\s+tiền|tiền\s+(sẽ\s+)?hết|thiếu|quá hạn|cạn|không đủ")
+# "nhanh nha", "gấp", "lẹ", "tl nhanh"...: the user wants one or two sentences.
+_RUSHED = re.compile(r"(?<!\w)(nhanh|gấp|lẹ|vội|nhanh lên|tl nhanh)(?!\w)")
 
 
 def is_serious(reply: str, serious_mode: bool) -> bool:
@@ -34,17 +38,32 @@ def strip_emoji(text: str) -> str:
     return "\n".join(_SPACE_BEFORE_PUNCT.sub(r"\1", line) for line in lines)
 
 
-def _limit_lines(lines: list[str]) -> list[str]:
+def is_rushed(question: str) -> bool:
+    return bool(_RUSHED.search(question.lower()))
+
+
+def _bullet_rank(line: str) -> int:
+    """Overdue payments first, then lines with numbers, then the rest."""
+    low = line.lower()
+    if "quá hạn" in low:
+        return 0
+    return 1 if _DIGIT.search(line) else 2
+
+
+def _cap_bullets(lines: list[str]) -> list[str]:
+    bullets = [i for i, line in enumerate(lines) if _BULLET.match(line)]
+    if len(bullets) <= MAX_BULLETS:
+        return lines
+    keep = set(sorted(bullets, key=lambda i: (_bullet_rank(lines[i]), i))[:MAX_BULLETS])
+    return [line for i, line in enumerate(lines) if i not in bullets or i in keep]
+
+
+def _limit_sentences(lines: list[str]) -> list[str]:
     kept: list[str] = []
-    sentences = bullets = 0
+    sentences = 0
     for line in lines:
-        if not line.strip():
+        if not line.strip() or _BULLET.match(line):
             kept.append(line)
-            continue
-        if _BULLET.match(line):
-            bullets += 1
-            if bullets <= MAX_BULLETS or _DIGIT.search(line):
-                kept.append(line)
             continue
         parts = [p for p in _SENTENCE_END.split(line.strip()) if p]
         keep = []
@@ -60,10 +79,23 @@ def _limit_lines(lines: list[str]) -> list[str]:
     return kept
 
 
-def tidy_reply(reply: str, serious_mode: bool) -> str:
+def _rushed_answer(text: str) -> str:
+    """One or two plain sentences, no bullets: the sentences with numbers win."""
+    flat = " ".join(_BULLET.sub("", line).strip() for line in text.splitlines() if line.strip())
+    parts = [p for p in _SENTENCE_END.split(flat) if p]
+    with_numbers = [i for i, p in enumerate(parts) if _DIGIT.search(p)]
+    others = [i for i, p in enumerate(parts) if not _DIGIT.search(p)]
+    chosen = sorted((with_numbers + others)[:RUSHED_MAX_SENTENCES])
+    return " ".join(parts[i] for i in chosen)
+
+
+def tidy_reply(reply: str, serious_mode: bool, question: str = "") -> str:
     text = _HEADING.sub("", reply)
     if is_serious(text, serious_mode):
         text = strip_emoji(text)
-    lines = _limit_lines(text.splitlines())
-    tidy = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    if is_rushed(question):
+        tidy = _rushed_answer(text)
+    else:
+        lines = _limit_sentences(_cap_bullets(text.splitlines()))
+        tidy = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     return tidy or reply.strip()
