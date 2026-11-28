@@ -1,6 +1,4 @@
 import asyncio
-from collections.abc import Sequence
-from dataclasses import dataclass, field
 
 import app.modules
 from app.application.llm import (
@@ -9,12 +7,11 @@ from app.application.llm import (
     Text,
     ToolCall,
     ToolReturn,
-    ToolSpec,
     Turn,
 )
 from app.application.orchestrator import FALLBACK_REPLY, MAX_REPLY_CHARS, Answer, Orchestrator
 from app.application.registry import discover
-from tests.fakes import seed_context
+from tests.fakes import ScriptedModel, seed_context
 
 SYSTEM = "system prompt"
 
@@ -25,20 +22,6 @@ def _text(text: str) -> LlmReply:
 
 def _call(name: str, arguments: dict[str, object] | None = None) -> LlmReply:
     return LlmReply((ToolCall("c1", name, arguments or {}),), "tool_use", 10, 5)
-
-
-@dataclass
-class ScriptedModel:
-    """Returns the scripted replies in order (repeating the last one) and records calls."""
-
-    replies: list[LlmReply]
-    calls: list[tuple[str, list[Turn], list[str]]] = field(default_factory=list)
-
-    async def converse(
-        self, system: str, turns: Sequence[Turn], tools: Sequence[ToolSpec]
-    ) -> LlmReply:
-        self.calls.append((system, list(turns), [t.name for t in tools]))
-        return self.replies[min(len(self.calls), len(self.replies)) - 1]
 
 
 def _answer(model: ScriptedModel, message: str = "Còn đủ tiền tới lương không?") -> Answer:

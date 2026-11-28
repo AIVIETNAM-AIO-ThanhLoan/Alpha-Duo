@@ -1,5 +1,9 @@
-from datetime import date
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date, datetime
 
+from app.application.llm import LlmReply, ToolSpec, Turn
+from app.application.ports import StoredMessage
 from app.application.tools import ToolContext
 from app.domain.models import Profile, RecurringExpense, Reminder, Transaction
 from tests.seed_data import SeedUser, seed_today, seed_user
@@ -26,3 +30,47 @@ class InMemoryFinance:
 
 def seed_context(user_id: str) -> ToolContext:
     return ToolContext(user_id, seed_today(), InMemoryFinance(seed_user(user_id)))
+
+
+@dataclass
+class ScriptedModel:
+    """Fake LanguageModel: returns the scripted replies in order (repeating the last one)."""
+
+    replies: list[LlmReply]
+    calls: list[tuple[str, list[Turn], list[str]]] = field(default_factory=list)
+
+    async def converse(
+        self, system: str, turns: Sequence[Turn], tools: Sequence[ToolSpec]
+    ) -> LlmReply:
+        self.calls.append((system, list(turns), [t.name for t in tools]))
+        return self.replies[min(len(self.calls), len(self.replies)) - 1]
+
+
+@dataclass
+class InMemoryConversations:
+    titles: dict[str, str] = field(default_factory=dict)
+    messages: dict[str, list[StoredMessage]] = field(default_factory=dict)
+
+    async def exists(self, conversation_id: str) -> bool:
+        return conversation_id in self.titles
+
+    async def create(self, conversation_id: str, title: str, created_at: datetime) -> None:
+        self.titles[conversation_id] = title
+        self.messages[conversation_id] = []
+
+    async def recent(self, conversation_id: str, limit: int) -> list[StoredMessage]:
+        return self.messages[conversation_id][-limit:]
+
+    async def append(self, conversation_id: str, message: StoredMessage) -> None:
+        self.messages[conversation_id].append(message)
+
+
+@dataclass(frozen=True)
+class FixedClock:
+    moment: datetime
+
+    def now(self) -> datetime:
+        return self.moment
+
+    def today(self) -> date:
+        return seed_today()
