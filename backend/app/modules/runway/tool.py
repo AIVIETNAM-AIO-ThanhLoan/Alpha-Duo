@@ -5,14 +5,25 @@ from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 from app.application.tools import Risk, ToolContext
-from app.domain.forecast import RunwayForecast
-from app.modules.runway.handler import load_forecast
+from app.domain.forecast import CategoryTotal
+from app.modules.runway.categories import label_for
+from app.modules.runway.handler import RunwayResult, load_forecast
 
 
 class RunwayInput(BaseModel):
     """No arguments: every number comes from the user's own account."""
 
     model_config = ConfigDict(extra="forbid")
+
+
+class TopSpendingCategory(BaseModel):
+    category: str
+    label: str
+    amount: int
+
+    @classmethod
+    def from_total(cls, t: CategoryTotal | None) -> Self | None:
+        return cls(category=t.category, label=label_for(t.category), amount=t.amount) if t else None
 
 
 class RunwayOutput(BaseModel):
@@ -27,9 +38,11 @@ class RunwayOutput(BaseModel):
     days_before_payday: int | None
     shortfall_at_payday: int
     spent_this_month: int
+    top_spending_category: TopSpendingCategory | None
 
     @classmethod
-    def from_forecast(cls, f: RunwayForecast) -> Self:
+    def from_result(cls, result: RunwayResult) -> Self:
+        f = result.forecast
         return cls(
             balance=f.balance,
             daily_variable=f.daily_variable,
@@ -40,12 +53,13 @@ class RunwayOutput(BaseModel):
             days_before_payday=f.days_before_payday,
             shortfall_at_payday=f.shortfall_at_payday,
             spent_this_month=f.spent_this_month,
+            top_spending_category=TopSpendingCategory.from_total(result.top_category),
         )
 
 
 class RunwayTool:
     name: str = "runway"
-    version: str = "1.0.0"
+    version: str = "1.1.0"
     description: str = (
         "Forecast whether the user's money lasts until the next payday. Call it for questions "
         "about the current balance, having enough money until payday, when money runs out, "
@@ -54,14 +68,16 @@ class RunwayTool:
         "never pass numbers from the conversation. Amounts are whole dong (VND). "
         "shortfallAtPayday is the balance at the end of payday before salary arrives; a "
         "negative value means the user is short by that amount. runOutDate is null when "
-        "the money lasts. daysBeforePayday is how many days before payday the money runs out."
+        "the money lasts. daysBeforePayday is how many days before payday the money runs out. "
+        "topSpendingCategory is where most non-fixed spending went in the last 28 days "
+        "(use its Vietnamese label when suggesting what to cut); null if there was none."
     )
     input_model: type[RunwayInput] = RunwayInput
     output_model: type[RunwayOutput] = RunwayOutput
     risk: Risk = "read"
 
     async def run(self, ctx: ToolContext, data: RunwayInput) -> RunwayOutput:
-        return RunwayOutput.from_forecast(await load_forecast(ctx))
+        return RunwayOutput.from_result(await load_forecast(ctx))
 
 
 TOOL = RunwayTool()
