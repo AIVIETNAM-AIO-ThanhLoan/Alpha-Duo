@@ -6,6 +6,10 @@ Parameters:
   AllowedOrigins:
     Type: CommaDelimitedList
     Description: Exact frontend origins allowed by CORS, e.g. https://main.xxxx.amplifyapp.com
+  TableName:
+    Type: String
+    Default: ViBan
+    Description: DynamoDB single table (docs/data-model.md)
 
 Globals:
   Function:
@@ -16,6 +20,33 @@ Globals:
     Timeout: 29
 
 Resources:
+  VibanTable:
+    Type: AWS::DynamoDB::Table
+    # Development phase: deleting or replacing the stack also drops the sample data.
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      TableName: !Ref TableName
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      # 5/5 stays inside the DynamoDB always-free tier; nothing here runs 24/7 at a cost.
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      # Shared by REQ# idempotency records and rate-limit counters (epoch seconds).
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -33,6 +64,19 @@ Resources:
         Variables:
           ALLOWED_ORIGINS: !Join [",", !Ref AllowedOrigins]
           LOG_LEVEL: INFO
+          TABLE_NAME: !Ref VibanTable
+      # One role for the whole Lambda: no Scan, no DeleteItem, no other table. Tools get
+      # read-only ports in code, so only the API and safety layers can write.
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt VibanTable.Arn
       Events:
         Proxy:
           Type: HttpApi
@@ -51,3 +95,6 @@ Outputs:
   ApiUrl:
     Description: Set this as VITE_API_URL in Amplify
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+  TableName:
+    Description: Pass to backend/tools/load_seed.py --table
+    Value: !Ref VibanTable

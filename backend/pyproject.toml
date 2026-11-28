@@ -17,9 +17,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "boto3-stubs[bedrock-runtime]==1.44.12",
+    "boto3-stubs[bedrock-runtime,dynamodb]==1.44.12",
     "httpx>=0.27",
     "import-linter>=2.1",
+    # In-memory DynamoDB for tests; no AWS calls.
+    "moto[dynamodb]==5.2.6",
     "mypy>=1.13",
     "pytest>=8.3",
     "ruff>=0.8",
