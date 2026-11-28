@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 import app.modules
 from app.application.llm import (
     LlmReply,
@@ -9,7 +11,14 @@ from app.application.llm import (
     ToolReturn,
     Turn,
 )
-from app.application.orchestrator import FALLBACK_REPLY, MAX_REPLY_CHARS, Answer, Orchestrator
+from app.application.orchestrator import (
+    FALLBACK_REPLY,
+    MAX_REPLY_CHARS,
+    Answer,
+    EmptyReplyError,
+    Orchestrator,
+    strip_thinking,
+)
 from app.application.registry import discover
 from tests.fakes import ScriptedModel, seed_context
 
@@ -96,6 +105,38 @@ def test_provider_blocks_stay_in_the_turn_but_not_in_the_answer() -> None:
     assert model.calls[1][1][-2].blocks[0] == reasoning
 
 
-def test_reply_is_capped_and_empty_reply_falls_back() -> None:
+def test_reply_is_capped() -> None:
     assert len(_answer(ScriptedModel([_text("a" * 5000)])).text) == MAX_REPLY_CHARS
-    assert _answer(ScriptedModel([_text("   ")])).text == FALLBACK_REPLY
+
+
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [
+        (
+            "<thinking>Based on the `runway` tool, ...</thinking>\n\n"
+            "Còn **10** ngày nữa là tới lương.",
+            "Còn **10** ngày nữa là tới lương.",
+        ),
+        ("<thinking>dòng 1\ndòng 2\n\ndòng 3</thinking>\n  Đủ nhé.", "Đủ nhé."),
+        ("<THINKING>hoa</Thinking>Chào bạn", "Chào bạn"),
+        ("<thinking>a</thinking>Phần 1. <thinking>b</thinking>Phần 2.", "Phần 1. Phần 2."),
+        ("Số dư **272.499đ**.\n<thinking>chưa đóng thẻ, cắt tới hết", "Số dư **272.499đ**."),
+        ("lý do bị lẫn</thinking>\nCâu trả lời", "lý do bị lẫn\nCâu trả lời"),
+        ("<thinking type='x'>có thuộc tính</thinking> OK", "OK"),
+        (
+            "Không có gì để lọc, kể cả chữ thinking thường.",
+            "Không có gì để lọc, kể cả chữ thinking thường.",
+        ),
+    ],
+)
+def test_thinking_is_removed_from_the_reply(raw: str, clean: str) -> None:
+    assert strip_thinking(raw) == clean
+    assert _answer(ScriptedModel([_text(raw)])).text == clean
+
+
+@pytest.mark.parametrize(
+    "raw", ["   ", "<thinking>chỉ có suy nghĩ</thinking>\n\n", "<thinking>mở mà không đóng"]
+)
+def test_reply_with_nothing_visible_is_an_error_not_an_empty_answer(raw: str) -> None:
+    with pytest.raises(EmptyReplyError):
+        _answer(ScriptedModel([_text(raw)]))
