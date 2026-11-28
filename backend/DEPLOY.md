@@ -2,7 +2,7 @@
 
 Hướng dẫn chạy tay cho người deploy (Nhã). File này **không chứa khoá hay bí mật nào**; mọi chỗ `<...>` là giá trị bạn tự điền. Không dán khoá AWS vào file, chat hay commit.
 
-Hạ tầng nằm trong `template.yaml` ở gốc repo: một bảng DynamoDB `ViBan` (5/5 provisioned), một Lambda (Python 3.12, arm64) và một HTTP API. Không có tài nguyên chạy 24/7 tốn tiền.
+Hạ tầng nằm trong `template.yaml` ở gốc repo: một bảng DynamoDB `ViBan` (5/5 provisioned), một Lambda (Python 3.12, x86_64) và một HTTP API. Không có tài nguyên chạy 24/7 tốn tiền.
 
 ## 1. Môi trường: AWS CloudShell ở Singapore (đường chính)
 
@@ -12,7 +12,7 @@ Hạ tầng nằm trong `template.yaml` ở gốc repo: một bảng DynamoDB `V
 |---|---|---|
 | AWS CLI v2 | có sẵn | lấy ARN, xem log, kiểm tra tài khoản |
 | AWS SAM CLI | 1.166.2 | build và deploy `template.yaml` |
-| Docker | 25 | `sam build --use-container` (build đúng cho Lambda arm64, Python 3.12) |
+| Docker | 25 | `sam build --use-container` (build đúng cho Lambda x86_64, Python 3.12; CloudShell cũng là x86_64 nên không cần giả lập CPU) |
 | Python | 3.13 | nạp dữ liệu mẫu (`tools.load_seed`) |
 
 **Region:** chỉ dùng **`ap-southeast-1` (Singapore)**. Ở Sydney (`ap-southeast-2`) và Tokyo (`ap-northeast-1`), CloudShell bị **SCP** của tổ chức chặn. Mở console, chọn region Singapore ở góc phải **trước khi** bấm biểu tượng CloudShell.
@@ -48,7 +48,7 @@ Trên CloudShell:
 ```bash
 rm -rf ~/viban && mkdir ~/viban && unzip -q ~/viban-src.zip -d ~/viban && cd ~/viban
 sam validate --lint              # template hợp lệ, không cảnh báo nghiêm trọng
-sam build --use-container        # build trong container Lambda arm64, Python 3.12
+sam build --use-container        # build trong container Lambda x86_64, Python 3.12
 ```
 
 Xem kích thước gói trước khi deploy (giới hạn của Lambda: 250 MB khi đã giải nén):
