@@ -6,6 +6,36 @@ Parameters:
   AllowedOrigins:
     Type: CommaDelimitedList
     Description: Exact frontend origins allowed by CORS, e.g. https://main.xxxx.amplifyapp.com
+  TableName:
+    Type: String
+    Default: ViBan
+    Description: DynamoDB single table (docs/data-model.md)
+  BedrockModelId:
+    Type: String
+    Description: Model ID or inference profile ID passed to Converse (BEDROCK_MODEL_ID)
+  BedrockRegion:
+    Type: String
+    Default: ap-southeast-1
+    Description: Region where Bedrock is called (BEDROCK_REGION); may differ from the stack region
+  BedrockModelArns:
+    Type: CommaDelimitedList
+    Description: >-
+      Exact ARNs allowed for bedrock:InvokeModel. For an inference profile, list the
+      profile ARN and the foundation-model ARN in every region it routes to.
+  BedrockMaxTokens:
+    Type: Number
+    Default: 800
+    MinValue: 1
+    Description: Max output tokens per model call (BEDROCK_MAX_TOKENS)
+  EnabledTools:
+    Type: String
+    Default: runway,recurring_expenses
+    Description: Comma-separated tool names to register (ENABLED_TOOLS)
+  DemoToday:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^\d{4}-\d{2}-\d{2}$
+    Description: Empty uses the real date in Vietnam; YYYY-MM-DD pins "today" for a demo
 
 Globals:
   Function:
@@ -16,6 +46,33 @@ Globals:
     Timeout: 29
 
 Resources:
+  VibanTable:
+    Type: AWS::DynamoDB::Table
+    # Development phase: deleting or replacing the stack also drops the sample data.
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      TableName: !Ref TableName
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      # 5/5 stays inside the DynamoDB always-free tier; nothing here runs 24/7 at a cost.
+      BillingMode: PROVISIONED
+      ProvisionedThroughput:
+        ReadCapacityUnits: 5
+        WriteCapacityUnits: 5
+      # Shared by REQ# idempotency records and rate-limit counters (epoch seconds).
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -33,6 +90,28 @@ Resources:
         Variables:
           ALLOWED_ORIGINS: !Join [",", !Ref AllowedOrigins]
           LOG_LEVEL: INFO
+          TABLE_NAME: !Ref VibanTable
+          ENABLED_TOOLS: !Ref EnabledTools
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_REGION: !Ref BedrockRegion
+          BEDROCK_MAX_TOKENS: !Ref BedrockMaxTokens
+          DEMO_TODAY: !Ref DemoToday
+      # One role for the whole Lambda: no Scan, no DeleteItem, no other table. Tools get
+      # read-only ports in code, so only the API and safety layers can write.
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt VibanTable.Arn
+            # Only the model(s) the app uses; no wildcard.
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource: !Ref BedrockModelArns
       Events:
         Proxy:
           Type: HttpApi
@@ -51,3 +130,6 @@ Outputs:
   ApiUrl:
     Description: Set this as VITE_API_URL in Amplify
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+  TableName:
+    Description: Pass to backend/tools/load_seed.py --table
+    Value: !Ref VibanTable

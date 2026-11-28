@@ -31,12 +31,30 @@ def _require_non_negative(amount: int) -> None:
         raise InvalidRecordError("amount must be a non-negative number of dong")
 
 
+class Tone(StrEnum):
+    CASUAL = "casual"
+    NEUTRAL = "neutral"
+    POLITE = "polite"
+
+
+@dataclass(frozen=True, slots=True)
+class WritingStyle:
+    """How the user writes. Text fields may come from user input: treat them as data."""
+
+    tone: Tone = Tone.NEUTRAL
+    addressing: str = "mình - bạn"
+    uses_emoji: bool = False
+    uses_abbreviations: bool = False
+    typical_phrases: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True, slots=True)
 class Profile:
     user_id: str
     display_name: str
     balance: int
     payday: int
+    style: WritingStyle = WritingStyle()
 
     def __post_init__(self) -> None:
         if not 1 <= self.payday <= 31:

@@ -57,6 +57,17 @@ def overdue(reminders: Iterable[Reminder], today: date) -> list[Reminder]:
     return sorted(late, key=lambda r: r.due_date)
 
 
+def overdue_payments(
+    reminders: Iterable[Reminder], expenses: Iterable[RecurringExpense], today: date
+) -> list[DuePayment]:
+    """Overdue reminders as payments, named after their recurring expense."""
+    names = {e.recur_id: e.name for e in expenses}
+    return [
+        DuePayment(r.recur_id, names.get(r.recur_id, r.recur_id), r.due_date, r.amount)
+        for r in overdue(reminders, today)
+    ]
+
+
 def monthly_fixed_total(expenses: Iterable[RecurringExpense]) -> int:
     """Active monthly expenses only; weekly ones are listed separately, never converted."""
     return sum(e.amount for e in expenses if e.active and e.cycle is Cycle.MONTHLY)

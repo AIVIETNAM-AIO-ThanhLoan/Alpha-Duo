@@ -3,7 +3,7 @@
 Overdue reminders are not subtracted: the reference formula leaves them out.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -29,15 +29,49 @@ class RunwayForecast:
         return self.run_out_date is None
 
 
-def daily_variable(transactions: Iterable[Transaction], today: date) -> int:
-    """Average daily non-recurring spend over the 28 days before today, rounded down."""
+@dataclass(frozen=True, slots=True)
+class CategoryTotal:
+    category: str
+    amount: int
+
+
+def forecast_window_start(today: date) -> date:
+    """Earliest transaction date a forecast needs: the 28-day average and the 1st of the month."""
+    return min(today - timedelta(days=VARIABLE_WINDOW_DAYS), today.replace(day=1))
+
+
+def variable_spending(transactions: Iterable[Transaction], today: date) -> Iterator[Transaction]:
+    """Non-recurring expenses in the 28 days before today (income excluded)."""
     start = today - timedelta(days=VARIABLE_WINDOW_DAYS)
-    total = sum(
-        t.amount
+    return (
+        t
         for t in transactions
         if t.type is TxType.EXPENSE and t.recur_id is None and start <= t.local_date < today
     )
-    return total // VARIABLE_WINDOW_DAYS
+
+
+def daily_variable(transactions: Iterable[Transaction], today: date) -> int:
+    """Average daily non-recurring spend over the 28 days before today, rounded down."""
+    return sum(t.amount for t in variable_spending(transactions, today)) // VARIABLE_WINDOW_DAYS
+
+
+def top_variable_category(
+    transactions: Iterable[Transaction], today: date, priority: Sequence[str]
+) -> CategoryTotal | None:
+    """Category with the most variable spending; ties go to the earlier one in `priority`.
+
+    Codes missing from `priority` rank after all listed ones. None when nothing was spent.
+    """
+    totals: dict[str, int] = {}
+    for t in variable_spending(transactions, today):
+        totals[t.category] = totals.get(t.category, 0) + t.amount
+    rank = {code: i for i, code in enumerate(priority)}
+    best = min(
+        totals.items(),
+        key=lambda kv: (-kv[1], rank.get(kv[0], len(rank)), kv[0]),
+        default=None,
+    )
+    return CategoryTotal(*best) if best and best[1] > 0 else None
 
 
 def spent_this_month(transactions: Iterable[Transaction], today: date) -> int:
