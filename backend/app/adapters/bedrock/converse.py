@@ -118,9 +118,11 @@ class BedrockConverseModel:
         self._max_tokens = max_tokens
 
     def _call(
-        self, system: str, messages: list[MessageTypeDef], tools: list[ToolTypeDef]
+        self, system: Sequence[str], messages: list[MessageTypeDef], tools: list[ToolTypeDef]
     ) -> ConverseResponseTypeDef:
-        system_blocks: list[SystemContentBlockTypeDef] = [{"text": system}] if system else []
+        # One SystemContentBlock per block, in order; Bedrock rejects empty text blocks.
+        # No cachePoint yet: support and minimum length for the chosen model are unverified.
+        system_blocks: list[SystemContentBlockTypeDef] = [{"text": b} for b in system if b]
         inference: InferenceConfigurationTypeDef = {"maxTokens": self._max_tokens}
         if tools:
             return self._client.converse(
@@ -138,7 +140,7 @@ class BedrockConverseModel:
         )
 
     async def converse(
-        self, system: str, turns: Sequence[Turn], tools: Sequence[ToolSpec]
+        self, system: Sequence[str], turns: Sequence[Turn], tools: Sequence[ToolSpec]
     ) -> LlmReply:
         messages = [_turn_to_wire(t) for t in turns]
         wire_tools = [_tool_to_wire(t) for t in tools]
