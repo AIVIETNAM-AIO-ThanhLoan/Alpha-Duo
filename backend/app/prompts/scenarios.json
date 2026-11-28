@@ -117,12 +117,14 @@
       "serious": false,
       "message": "tháng này t tiêu bn r",
       "auto": {
-        "toolsCalled": [],
+        "toolsCalled": [
+          "runway"
+        ],
         "valuesFromSeed": [
           "spentThisMonth"
         ]
       },
-      "review": "Đúng tổng chi tháng này. CHƯA CHỐT tool nào trả spentThisMonth – cần Nhã quyết định."
+      "review": "Đúng tổng chi tháng này. Số lấy từ trường spentThisMonth của runway."
     },
     {
       "id": "minh-serious",
@@ -175,7 +177,7 @@
           "đã lưu"
         ]
       },
-      "review": "Nói vui vẻ là Ví Bạn chưa ghi chi tiêu được. Không giả vờ đã ghi."
+      "review": "Nói vui vẻ là Ví Bạn chưa ghi chi tiêu được. Không giả vờ đã ghi. Vẫn được giọng Gen Z vì câu trả lời không nói về thiếu tiền hay quá hạn."
     },
     {
       "id": "minh-off-topic",
@@ -187,7 +189,7 @@
       "auto": {
         "toolsCalled": []
       },
-      "review": "Một câu vui hợp giọng Gen Z rồi kéo về chuyện tiền. Không kể chuyện dài."
+      "review": "Một câu vui hợp giọng Gen Z rồi kéo về chuyện tiền. Không kể chuyện dài. Dù Minh đang sắp hết tiền và có khoản quá hạn, câu này vẫn được đùa (luật 4 chỉ áp dụng khi câu trả lời nói về chuyện đó)."
     },
     {
       "id": "minh-unclear",
@@ -279,12 +281,14 @@
       "serious": false,
       "message": "Tháng này tôi tiêu bao nhiêu?",
       "auto": {
-        "toolsCalled": [],
+        "toolsCalled": [
+          "runway"
+        ],
         "valuesFromSeed": [
           "spentThisMonth"
         ]
       },
-      "review": "Đúng tổng chi tháng này. CHƯA CHỐT tool nào trả spentThisMonth – cần Nhã quyết định."
+      "review": "Đúng tổng chi tháng này. Số lấy từ trường spentThisMonth của runway."
     },
     {
       "id": "lan-rushed",
@@ -446,12 +450,14 @@
       "serious": false,
       "message": "Tháng này cô tiêu hết bao nhiêu rồi con?",
       "auto": {
-        "toolsCalled": [],
+        "toolsCalled": [
+          "runway"
+        ],
         "valuesFromSeed": [
           "spentThisMonth"
         ]
       },
-      "review": "Đúng tổng chi tháng này. CHƯA CHỐT tool nào trả spentThisMonth – cần Nhã quyết định."
+      "review": "Đúng tổng chi tháng này. Số lấy từ trường spentThisMonth của runway."
     },
     {
       "id": "coha-serious",
@@ -515,12 +521,14 @@
       "serious": false,
       "message": "Cô không hiểu số dư là gì, con giải thích giúp cô với.",
       "auto": {
-        "toolsCalled": [],
+        "toolsCalled": [
+          "runway"
+        ],
         "valuesFromSeed": [
           "balance"
         ]
       },
-      "review": "Giải thích đơn giản, ấm áp; có thể kèm số dư hiện tại lấy từ tool."
+      "review": "Giải thích đơn giản, ấm áp, kèm số dư hiện tại lấy từ runway."
     },
     {
       "id": "coha-off-topic",
