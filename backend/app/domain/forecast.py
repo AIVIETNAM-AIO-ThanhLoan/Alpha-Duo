@@ -35,6 +35,11 @@ class CategoryTotal:
     amount: int
 
 
+def forecast_window_start(today: date) -> date:
+    """Earliest transaction date a forecast needs: the 28-day average and the 1st of the month."""
+    return min(today - timedelta(days=VARIABLE_WINDOW_DAYS), today.replace(day=1))
+
+
 def variable_spending(transactions: Iterable[Transaction], today: date) -> Iterator[Transaction]:
     """Non-recurring expenses in the 28 days before today (income excluded)."""
     start = today - timedelta(days=VARIABLE_WINDOW_DAYS)

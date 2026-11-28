@@ -67,7 +67,7 @@ def test_unhandled_error_leaks_no_detail(
 
 
 def test_unknown_route_keeps_plain_404_so_the_frontend_falls_back(client: TestClient) -> None:
-    response = client.get("/users/minh/summary")
+    response = client.get("/no-such-route")
 
     assert response.status_code == 404
     assert "error" not in response.json()

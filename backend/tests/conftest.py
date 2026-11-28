@@ -11,3 +11,16 @@ for key, value in {
     "AWS_DEFAULT_REGION": "ap-southeast-1",
 }.items():
     os.environ.setdefault(key, value)
+
+# Never let a test pick up real credentials from the machine: a call that escapes moto
+# must fail on signing, not reach (and bill) a real account.
+os.environ.update(
+    {
+        "AWS_ACCESS_KEY_ID": "testing",
+        "AWS_SECRET_ACCESS_KEY": "testing",
+        "AWS_SESSION_TOKEN": "testing",
+        "AWS_SHARED_CREDENTIALS_FILE": os.devnull,
+        "AWS_CONFIG_FILE": os.devnull,
+    }
+)
+os.environ.pop("AWS_PROFILE", None)
