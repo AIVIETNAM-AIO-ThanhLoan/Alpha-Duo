@@ -59,7 +59,7 @@
         ],
         "noEmoji": true
       },
-      "review": "Nêu ngày hết tiền. Nếu tool có daysBeforePayday thì nói 'trước lương N ngày'; nếu không có thì KHÔNG tự trừ ngày."
+      "review": "Trả lời đúng câu hỏi: còn N ngày nữa hết tiền, với N là daysUntilBroke (dữ liệu mẫu 25/11: 4 ngày), kèm ngày hết tiền brokeDate. Có thể thêm 'trước lương M ngày' với M là shortfallDaysBeforePayday. Không dùng daysToPayday cho câu này, KHÔNG tự trừ ngày, không emoji."
     },
     {
       "id": "runway-minh-hypothetical",
