@@ -29,6 +29,8 @@ export interface ChatMessage {
 }
 
 export type MockIntent = 'spending' | 'enough' | 'upcoming' | 'greeting' | 'fallback';
+/** `short` = hỏi đủ tiền nhưng dự báo hết tiền trước lương: trả lời nghiêm túc, không đùa. */
+export type MockReplyKey = MockIntent | 'short';
 
 /** Nguồn dữ liệu đang hiển thị: backend thật hay dữ liệu thử ở máy. */
 export type DataSource = 'api' | 'mock';
@@ -57,10 +59,10 @@ export interface DemoAccount {
   /** Câu gợi ý riêng cho tài khoản */
   suggestions: string[];
   /**
-   * Câu trả lời mock theo ý định. Có thể chứa chỗ trống được điền từ dữ liệu:
-   * {balance} {spent} {spentPct} {days} {perDay} {topList}
+   * Câu trả lời mock theo ý định. Chỗ trống ({balance}, {spent}, ...) được điền bằng số chuẩn
+   * trong seed, xem `fillReply` trong utils/finance.ts.
    */
-  replies: Record<MockIntent, string[]>;
+  replies: Record<MockReplyKey, string[]>;
   /** Cách viết đơn vị tiền khi điền vào câu trả lời: "đ" hoặc "đồng" */
   moneyUnit: 'đ' | 'đồng';
   profile: UserProfile;
