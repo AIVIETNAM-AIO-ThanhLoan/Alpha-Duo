@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import AddReminderSheet from './components/AddReminderSheet';
 import ChatInput from './components/ChatInput';
 import ChatWindow from './components/ChatWindow';
 import Header from './components/Header';
 import PersonaPicker from './components/PersonaPicker';
 import PhoneFrame from './components/PhoneFrame';
+import ReminderCard from './components/ReminderCard';
 import SuggestionChips from './components/SuggestionChips';
 import SummaryCard from './components/SummaryCard';
 import { APP_CONFIG } from './config';
@@ -11,9 +13,11 @@ import { DEFAULT_ACCOUNT_ID, getAccount } from './data/personas';
 import { useTheme } from './hooks/useTheme';
 import { ApiError } from './services/apiClient';
 import { sendMessage } from './services/chatService';
+import { createReminder, fetchReminders, type NewReminder } from './services/reminderService';
 import { fetchSummary } from './services/summaryService';
 import type { AccountSummary, AlertAction, AlertData, ChatMessage, DataSource } from './types';
 import { uid } from './utils/format';
+import { pickReminders, type ReminderView } from './utils/reminders';
 import {
   clearHistory,
   loadConversationId,
@@ -50,6 +54,12 @@ export default function App() {
   const [dataSource, setDataSource] = useState<DataSource | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [reminders, setReminders] = useState<{ asOf: string; items: ReminderView[]; source: DataSource } | null>(null);
+  /** Khoản người dùng tự thêm trong phiên này; hiện cả khi hạn xa hơn 7 ngày để thấy ngay vừa lưu */
+  const [addedReminders, setAddedReminders] = useState<ReminderView[]>([]);
+  const [addOpen, setAddOpen] = useState(false);
+  /** "Đã trả" chỉ ẩn trên máy trong phiên này: backend chưa có chức năng ghi trạng thái nhắc. */
+  const [paidReminders, setPaidReminders] = useState<ReadonlySet<string>>(new Set());
   const { theme, toggle: toggleTheme } = useTheme();
   /** Mỗi lần reset/đổi tài khoản tăng lên để bỏ qua câu trả lời đến muộn. */
   const sessionRef = useRef(0);
@@ -78,6 +88,20 @@ export default function App() {
       cancelled = true;
     };
   }, [personaId, summaryVersion]);
+
+  // Thẻ nhắc: tải khi mở app hoặc đổi tài khoản
+  useEffect(() => {
+    let cancelled = false;
+    setReminders(null);
+    setPaidReminders(new Set());
+    setAddedReminders([]);
+    fetchReminders(personaId)
+      .then((r) => !cancelled && setReminders({ asOf: r.asOf, items: pickReminders(r.items, r.asOf), source: r.source }))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [personaId]);
 
   const send = useCallback(
     async (text: string) => {
@@ -123,6 +147,21 @@ export default function App() {
     setPersonaId(id);
   };
 
+  const saveReminder = useCallback(
+    async (input: NewReminder, requestId: string) => {
+      if (!reminders) return;
+      const { item, source } = await createReminder(personaId, input, requestId);
+      const [view] = pickReminders([item], reminders.asOf, Infinity);
+      setAddedReminders((list) => [...list, { ...view, localOnly: source !== 'api' }]);
+      setAddOpen(false);
+    },
+    [personaId, reminders],
+  );
+
+  const shownReminders = reminders
+    ? [...reminders.items, ...addedReminders].sort((a, b) => a.daysLeft - b.daysLeft)
+    : [];
+
   const handleAlertAction = (messageId: string, action: AlertAction) => {
     setMessages((m) => m.map((msg) => (msg.id === messageId ? { ...msg, resolved: true } : msg)));
     if (action.reply) send(action.reply);
@@ -132,11 +171,30 @@ export default function App() {
     <PhoneFrame>
       <Header persona={persona} isTyping={isTyping} dataSource={dataSource} theme={theme} onToggleTheme={toggleTheme} onOpenPersonaPicker={() => setPickerOpen(true)} onNewChat={() => resetChat(personaId)} />
       <SummaryCard key={persona.userId} persona={persona} summary={summary} loading={summaryLoading} showForecast={dataSource !== 'api'} />
-      <ChatWindow persona={persona} messages={messages} isTyping={isTyping} onAlertAction={handleAlertAction} />
+      <ChatWindow
+        persona={persona}
+        messages={messages}
+        isTyping={isTyping}
+        onAlertAction={handleAlertAction}
+        reminderCard={
+          // Đang nối API thật mà nhắc vẫn là dữ liệu mẫu thì không hiện, tránh trộn số.
+          reminders && (reminders.source === 'api' || dataSource !== 'api') ? (
+            <ReminderCard
+              persona={persona}
+              reminders={shownReminders}
+              paid={paidReminders}
+              onPaid={(key) => setPaidReminders((s) => new Set(s).add(key))}
+            />
+          ) : null
+        }
+      />
       <div className="bg-surface">
         <SuggestionChips suggestions={persona.suggestions} disabled={isTyping} onPick={(s) => send(s)} />
       </div>
-      <ChatInput disabled={isTyping} onSend={send} />
+      <ChatInput disabled={isTyping} onSend={send} onAddReminder={reminders ? () => setAddOpen(true) : undefined} />
+      {reminders && (
+        <AddReminderSheet open={addOpen} today={reminders.asOf} onSave={saveReminder} onClose={() => setAddOpen(false)} />
+      )}
       <PersonaPicker open={pickerOpen} currentId={personaId} onSelect={handleSelectPersona} onClose={() => setPickerOpen(false)} />
     </PhoneFrame>
   );

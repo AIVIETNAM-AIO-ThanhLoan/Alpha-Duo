@@ -130,3 +130,23 @@ export function getSeedStats(userId: string): SeedStats | null {
     upcoming: e.upcoming,
   };
 }
+
+/**
+ * Cùng luật với `GET /reminders` của backend: quá hạn là REMIND pending có dueDate trước hôm nay,
+ * sắp tới là khoản cố định từ ngày mai tới hết 7 ngày.
+ */
+export function getSeedReminders(userId: string): { asOf: string; items: SeedPayment[] } {
+  const asOf = expectations.today;
+  const mine = items.filter((i) => i.PK === `USER#${userId}`);
+  const names = new Map(mine.filter((i) => i.entityType === 'RECUR').map((i) => [String(i.recurId), String(i.name)]));
+  const overdue = mine
+    .filter((i) => i.entityType === 'REMIND' && i.status === 'pending' && String(i.dueDate) < asOf)
+    .map((i) => ({
+      recurId: String(i.recurId),
+      name: names.get(String(i.recurId)) ?? String(i.recurId),
+      dueDate: String(i.dueDate),
+      amount: Number(i.amount),
+    }))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  return { asOf, items: [...overdue, ...(expectations.users[userId]?.upcoming ?? [])] };
+}
