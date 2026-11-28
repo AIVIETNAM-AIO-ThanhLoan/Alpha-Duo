@@ -49,9 +49,12 @@ class Orchestrator:
         return ToolReturn(call.call_id, result.ok, result.content)
 
     async def answer(
-        self, ctx: ToolContext, system: str, history: Sequence[Turn], message: str
+        self, ctx: ToolContext, system: Sequence[str], history: Sequence[Turn], message: str
     ) -> Answer:
-        # The user's message only ever travels as a user turn, never inside `system`.
+        """`system` is a list of blocks, e.g. SystemPrompt.blocks (rules, then user data).
+
+        The user's message only ever travels as a user turn, never inside `system`.
+        """
         turns = [*history, Turn("user", (Text(message),))]
         called: list[str] = []
         tokens_in = tokens_out = 0
