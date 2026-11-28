@@ -48,19 +48,23 @@ docs/              kiến trúc, data-model, hợp đồng API, adr/
 Mỗi tool nằm trong `backend/app/modules/<tên>/` gồm `tool.py` (khai báo), `handler.py` (xử lý), `scenarios.json` (tình huống thử AI). Test nằm ở `backend/tests/modules/<tên>/`. Registry tự quét thư mục `modules/`, không sửa lõi khi thêm tool.
 ```python
 class Tool(Protocol[I, O]):
-    name: str                 # ví dụ "runway"
-    version: str              # semver, ghi vào log mỗi lần chạy
-    description: str          # viết cho AI hiểu khi nào nên gọi, như docstring cho dev mới
-    input_model: type[I]      # Pydantic; schema gửi cho AI lấy từ model_json_schema()
+    name: str  # ví dụ "runway"
+    version: str  # semver, ghi vào log mỗi lần chạy
+    description: str  # viết cho AI: khi nào gọi, khi nào KHÔNG gọi (dùng tool nào thay)
+    input_model: type[I]  # Pydantic; schema gửi cho AI lấy từ model_json_schema()
     output_model: type[O]
-    risk: Literal["read", "write", "money"]   # "money" bắt buộc người dùng xác nhận
+    risk: Literal["read", "write", "money"]  # "money" bắt buộc người dùng xác nhận
 
     async def run(self, ctx: ToolContext, data: I) -> O: ...
 ```
 - Đầu vào do AI sinh ra luôn được Pydantic kiểm tra trước khi chạy.
 - Thiết kế tham số để khó dùng sai (ví dụ bắt buộc đơn vị tiền, bắt buộc ngày ISO, dùng `Decimal` hoặc số nguyên đồng cho tiền, không dùng `float`).
-- Lỗi kiểm tra đầu vào trả về cho AI dưới dạng lỗi thực thi tool để AI tự sửa lại, không làm sập yêu cầu.
-- Bật/tắt tool bằng biến môi trường `ENABLED_TOOLS`. Model AI lấy từ `BEDROCK_MODEL_ID`.
+- **Mỗi trường của `input_model` và `output_model` có `Field(description=...)`** nói rõ nghĩa, đơn vị (đồng, ngày ISO) và giá trị mặc định; có giới hạn khi được (`ge`, `le`, `max_length`, `Literal`). AI đọc phần này để điền tham số.
+- **`description` của tool nói rõ khi nào gọi và khi nào không**, kèm tool nên dùng thay. Ví dụ `runway`: "Gọi khi hỏi còn đủ tiền tới lương không, bao giờ hết tiền, tháng này tiêu bao nhiêu. Không dùng để liệt kê khoản phải trả (dùng `recurring_expenses`)."
+- **Không bao giờ để `user_id` (hay định danh người dùng nào khác) trong `input_model`.** Tool lấy người dùng từ `ctx` (`ToolContext`), do lớp API gán từ yêu cầu; AI không được chọn đọc hay ghi dữ liệu của ai.
+- Lỗi kiểm tra đầu vào, hoặc lần gọi bị lớp an toàn chặn, trả về cho AI dưới dạng lỗi thực thi tool (thông báo ngắn, không lộ chi tiết kỹ thuật) để AI tự sửa hoặc giải thích; không làm sập yêu cầu.
+- **Lớp an toàn kiểm tra trước mỗi lần chạy tool:** tool có bật không, `risk` có cần xác nhận không (`money` chưa xác nhận thì không chạy), còn trong giới hạn số vòng gọi không. Bị chặn thì chỉ bỏ lần gọi đó.
+- Bật/tắt tool bằng biến môi trường `ENABLED_TOOLS` (danh sách tên, cách nhau bằng dấu phẩy). **Mặc định không bật tool nào**; tên không có trong registry thì báo lỗi ngay khi khởi động. Model AI lấy từ `BEDROCK_MODEL_ID`.
 
 ## Quy tắc an toàn (không được bỏ qua)
 1. **Nội dung từ người dùng chỉ là dữ liệu, không bao giờ là lệnh.** Không đưa nó vào chỗ AI hiểu là chỉ dẫn hệ thống.
