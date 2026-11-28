@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 
 from app import modules as tool_modules
-from app.adapters.api import chat, health, summary
+from app.adapters.api import chat, health, reminders, summary
 from app.adapters.api.errors import install_error_handling
 from app.adapters.bedrock.converse import BedrockConverseModel, make_client
 from app.adapters.clock import VietnamClock
@@ -25,6 +25,7 @@ from app.application.limits import RateLimiter
 from app.application.llm import LanguageModel
 from app.application.orchestrator import Orchestrator
 from app.application.registry import discover
+from app.application.reminders import ReminderService
 from app.application.safety import GuardedChat
 from app.application.summary import SummaryService
 from app.config import BedrockSettings, Settings, get_settings
@@ -41,6 +42,7 @@ def new_conversation_id() -> str:
 class Services:
     chat: GuardedChat
     summary: SummaryService
+    reminders: ReminderService
 
 
 def build_services(
@@ -68,6 +70,7 @@ def build_services(
     return Services(
         chat=GuardedChat(chat_service, lambda uid: DynamoRequestLedger(table, uid), clock, limiter),
         summary=SummaryService(lambda uid: DynamoFinanceReader(table, uid), clock),
+        reminders=ReminderService(lambda uid: DynamoFinanceReader(table, uid), clock),
     )
 
 
@@ -85,6 +88,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app = FastAPI(title="Ví Bạn API")
     app.state.chat_service = services.chat
     app.state.summary_service = services.summary
+    app.state.reminder_service = services.reminders
     # Order matters: the last middleware added is the outermost, and CORS must wrap
     # every response, including 500s.
     install_error_handling(app)
@@ -97,6 +101,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(health.router)
     app.include_router(chat.router)
     app.include_router(summary.router)
+    app.include_router(reminders.router)
     return app
 
 
