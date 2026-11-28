@@ -7,8 +7,8 @@
 export const API_URL = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
 
 const TIMEOUT_MS = 30_000;
-/** Các mã HTTP coi như backend chưa sẵn sàng (khi body không đúng dạng lỗi của hợp đồng). */
-const UNAVAILABLE_STATUS = new Set([404, 502, 503, 504]);
+/** Các mã HTTP coi như backend chưa sẵn sàng hoặc chưa có endpoint (khi body không đúng dạng lỗi của hợp đồng). */
+const UNAVAILABLE_STATUS = new Set([404, 405, 502, 503, 504]);
 const GENERIC_MESSAGE = 'Trợ lý đang gặp trục trặc, bạn thử lại sau ít phút nhé.';
 
 export class ApiUnavailableError extends Error {}

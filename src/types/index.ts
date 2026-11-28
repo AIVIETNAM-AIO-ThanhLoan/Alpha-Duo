@@ -63,6 +63,8 @@ export interface DemoAccount {
    * trong seed, xem `fillReply` trong utils/finance.ts.
    */
   replies: Record<MockReplyKey, string[]>;
+  /** Tiêu đề thẻ nhắc thanh toán. `overdue` không đùa, không emoji (luật 4 của prompt). */
+  reminderTitles: { soon: string; overdue: string; done: string };
   /** Cách viết đơn vị tiền khi điền vào câu trả lời: "đ" hoặc "đồng" */
   moneyUnit: 'đ' | 'đồng';
   profile: UserProfile;

@@ -20,6 +20,7 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
       initial: 'M',
       avatarClass: 'bg-sky-500',
       paydayLabel: 'Nhận trợ cấp',
+      reminderTitles: { soon: 'Sắp tới hạn nè 📌', overdue: 'Có khoản quá hạn, bạn trả sớm nhé', done: 'Xong hết rồi nha 🙌' },
       moneyUnit: 'đ',
       greeting:
         'Yo Minh! 👋 Mình là trợ lý ví của bạn nè. Hỏi mình còn đủ tiền tới lương ko, tuần này phải trả gì hay tháng này tiêu bao nhiêu nha 😎',
@@ -90,6 +91,7 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
       initial: 'L',
       avatarClass: 'bg-emerald-500',
       paydayLabel: 'Ngày nhận lương',
+      reminderTitles: { soon: 'Các khoản sắp đến hạn', overdue: 'Có khoản đã quá hạn', done: 'Đã thanh toán hết' },
       moneyUnit: 'đ',
       greeting: 'Chào Lan. Tôi có thể dự báo tiền tới kỳ lương, nhắc các khoản phải trả và tổng hợp chi tiêu giúp bạn. Bạn cần gì?',
       suggestions: SUGGESTIONS,
@@ -158,6 +160,7 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
       initial: 'H',
       avatarClass: 'bg-amber-500',
       paydayLabel: 'Ngày nhận lương hưu',
+      reminderTitles: { soon: 'Dạ cô ơi, mấy khoản sắp tới hạn ạ', overdue: 'Dạ cô ơi, có khoản đã quá hạn ạ', done: 'Dạ, cô đã đóng hết rồi ạ' },
       moneyUnit: 'đồng',
       greeting:
         'Con chào cô Hà ạ. Con là trợ lý tài chính của cô. Cô cần con xem tiền còn đủ tới kỳ lương hưu không, hay nhắc các khoản phải đóng thì cô cứ nhắn cho con nhé ạ.',

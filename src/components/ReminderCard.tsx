@@ -1,0 +1,101 @@
+import { useState } from 'react';
+import type { DemoAccount } from '../types';
+import { formatVND } from '../utils/format';
+import { dueLabel, type ReminderView } from '../utils/reminders';
+import { shortDate } from '../utils/forecast';
+import { AssistantAvatar } from './Avatar';
+import { AlertIcon, CheckIcon } from './icons';
+
+interface Props {
+  persona: DemoAccount;
+  reminders: ReminderView[];
+  /** Khoá các khoản người dùng đã bấm "Đã trả" trong phiên này */
+  paid: ReadonlySet<string>;
+  onPaid: (key: string) => void;
+}
+
+const VISIBLE_ROWS = 3;
+
+/**
+ * Tin đầu tiên của trợ lý khi mở app: khoản quá hạn và khoản tới hạn trong 7 ngày.
+ * Chữ do code viết sẵn; khi có khoản quá hạn thì tiêu đề nghiêm túc, không emoji.
+ */
+export default function ReminderCard({ persona, reminders, paid, onPaid }: Props) {
+  const [expanded, setExpanded] = useState(false);
+  if (reminders.length === 0) return null;
+
+  const open = reminders.filter((r) => !paid.has(r.key));
+  const hasOverdue = open.some((r) => r.status === 'overdue');
+  const shown = expanded ? open : open.slice(0, VISIBLE_ROWS);
+  const hidden = open.length - shown.length;
+  const hasLocal = open.some((r) => r.localOnly);
+  const money = (n: number) => (persona.moneyUnit === 'đ' ? formatVND(n) : `${new Intl.NumberFormat('vi-VN').format(n)} đồng`);
+
+  return (
+    <div className="flex animate-fade-up items-end gap-2">
+      <AssistantAvatar size={28} />
+      <section
+        aria-label="Nhắc thanh toán"
+        className={`w-full max-w-[82%] overflow-hidden rounded-2xl rounded-bl-md border bg-card shadow-sm ${
+          hasOverdue ? 'border-red-200 dark:border-red-500/30' : 'border-line'
+        }`}
+      >
+        <header
+          className={`flex items-center gap-2 px-3.5 py-2.5 text-sm font-bold ${
+            hasOverdue ? 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-brand-soft text-brand-fg'
+          }`}
+        >
+          {hasOverdue && <AlertIcon width={16} height={16} className="shrink-0" />}
+          {open.length === 0 ? persona.reminderTitles.done : hasOverdue ? persona.reminderTitles.overdue : persona.reminderTitles.soon}
+        </header>
+
+        {open.length === 0 ? (
+          <p className="flex items-center gap-1.5 px-3.5 py-3 text-[13px] text-ink-muted">
+            <CheckIcon width={14} height={14} /> Đã xử lý hết các khoản nhắc
+          </p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {shown.map((r) => (
+              <li key={r.key} className="flex items-center gap-2 px-3.5 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14px] font-semibold text-ink">{r.name}</p>
+                  <p className="text-[12px]">
+                    <span className={r.status === 'overdue' ? 'font-semibold text-red-600 dark:text-red-300' : r.daysLeft <= 1 ? 'font-semibold text-warn-600 dark:text-orange-300' : 'text-ink-muted'}>
+                      {dueLabel(r)}
+                    </span>
+                    <span className="text-ink-subtle"> · {shortDate(r.dueDate)}</span>
+                  </p>
+                </div>
+                <span className="shrink-0 text-[14px] font-bold text-ink">{money(r.amount)}</span>
+                <button
+                  type="button"
+                  onClick={() => onPaid(r.key)}
+                  aria-label={`Đánh dấu đã trả ${r.name}`}
+                  className="shrink-0 rounded-lg bg-brand-soft px-2.5 py-1.5 text-[12px] font-semibold text-brand-fg transition hover:bg-brand-softer active:scale-[0.97]"
+                >
+                  Đã trả
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {hasLocal && (
+          <p className="border-t border-line px-3.5 py-2 text-[11px] text-ink-subtle">
+            Khoản bạn vừa thêm chỉ lưu tạm trên máy, tải lại trang sẽ mất.
+          </p>
+        )}
+
+        {hidden > 0 && (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="w-full border-t border-line px-3.5 py-2 text-left text-[12px] font-semibold text-brand-fg hover:bg-surface"
+          >
+            +{hidden} khoản khác
+          </button>
+        )}
+      </section>
+    </div>
+  );
+}
