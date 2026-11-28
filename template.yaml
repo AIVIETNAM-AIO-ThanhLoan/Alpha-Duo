@@ -10,18 +10,19 @@ Parameters:
     Type: String
     Default: ViBan
     Description: DynamoDB single table (docs/data-model.md)
+  ExecutionRoleArn:
+    Type: String
+    Description: >-
+      Existing IAM role for the Lambda (trust lambda.amazonaws.com). The deploy user
+      cannot create roles, so its permissions live outside this template.
   BedrockModelId:
     Type: String
+    Default: apac.amazon.nova-lite-v1:0
     Description: Model ID or inference profile ID passed to Converse (BEDROCK_MODEL_ID)
   BedrockRegion:
     Type: String
     Default: ap-southeast-1
     Description: Region where Bedrock is called (BEDROCK_REGION); may differ from the stack region
-  BedrockModelArns:
-    Type: CommaDelimitedList
-    Description: >-
-      Exact ARNs allowed for bedrock:InvokeModel. For an inference profile, list the
-      profile ARN and the foundation-model ARN in every region it routes to.
   BedrockMaxTokens:
     Type: Number
     Default: 800
@@ -98,22 +99,10 @@ Resources:
           BEDROCK_REGION: !Ref BedrockRegion
           BEDROCK_MAX_TOKENS: !Ref BedrockMaxTokens
           DEMO_TODAY: !Ref DemoToday
-      # One role for the whole Lambda: no Scan, no DeleteItem, no other table. Tools get
-      # read-only ports in code, so only the API and safety layers can write.
-      Policies:
-        - Version: "2012-10-17"
-          Statement:
-            - Effect: Allow
-              Action:
-                - dynamodb:GetItem
-                - dynamodb:Query
-                - dynamodb:PutItem
-                - dynamodb:UpdateItem
-              Resource: !GetAtt VibanTable.Arn
-            # Only the model(s) the app uses; no wildcard.
-            - Effect: Allow
-              Action: bedrock:InvokeModel
-              Resource: !Ref BedrockModelArns
+      # Pre-existing role: the deploy user has no iam:CreateRole. It is broader than this
+      # app needs (DynamoDB on every table, Bedrock amazon.nova-*), so least privilege per
+      # tool is enforced in code: tools only get read-only ports scoped to one user.
+      Role: !Ref ExecutionRoleArn
       Events:
         Proxy:
           Type: HttpApi
