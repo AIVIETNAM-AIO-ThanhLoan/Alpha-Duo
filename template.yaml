@@ -15,6 +15,7 @@ Parameters:
     Description: Model ID or inference profile ID passed to Converse (BEDROCK_MODEL_ID)
   BedrockRegion:
     Type: String
+    Default: ap-southeast-1
     Description: Region where Bedrock is called (BEDROCK_REGION); may differ from the stack region
   BedrockModelArns:
     Type: CommaDelimitedList
