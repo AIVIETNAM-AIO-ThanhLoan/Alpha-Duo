@@ -8,7 +8,7 @@ import pytest
 from botocore.stub import ANY, Stubber
 
 import app.modules
-from app.adapters.bedrock.converse import BedrockConverseModel
+from app.adapters.bedrock.converse import BedrockConverseModel, _converse_schema
 from app.application.llm import (
     LanguageModelError,
     LlmReply,
@@ -63,6 +63,27 @@ def _specs() -> list[ToolSpec]:
     return [ToolSpec(t.name, t.description, t.input_schema) for t in tools]
 
 
+def test_tool_schema_keeps_only_keys_nova_accepts() -> None:
+    pydantic_schema: dict[str, object] = {
+        "title": "Example",
+        "description": "Docstring text",
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"days": {"type": "integer", "description": "How many days"}},
+        "required": ["days"],
+    }
+
+    assert _converse_schema(pydantic_schema) == {
+        "type": "object",
+        "properties": {"days": {"type": "integer", "description": "How many days"}},
+        "required": ["days"],
+    }
+    assert _converse_schema({"title": "Empty", "type": "object"}) == {
+        "type": "object",
+        "properties": {},
+    }
+
+
 def _run(model: BedrockConverseModel, turns: list[Turn], tools: list[ToolSpec]) -> LlmReply:
     return asyncio.run(model.converse(SYSTEM, turns, tools))
 
@@ -75,7 +96,8 @@ def test_text_reply_with_real_tool_schemas(stub: tuple[BedrockConverseModel, Stu
             "toolSpec": {
                 "name": s.name,
                 "description": s.description,
-                "inputSchema": {"json": s.input_schema},
+                # Both tools take no arguments; Nova wants only type/properties/required.
+                "inputSchema": {"json": {"type": "object", "properties": {}}},
             }
         }
         for s in specs

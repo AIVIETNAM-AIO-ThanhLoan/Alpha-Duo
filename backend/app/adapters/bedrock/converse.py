@@ -23,6 +23,7 @@ from app.application.llm import (
     ToolSpec,
     Turn,
 )
+from app.application.tools import JsonObject
 
 if TYPE_CHECKING:
     from mypy_boto3_bedrock_runtime import BedrockRuntimeClient
@@ -79,12 +80,25 @@ def _turn_to_wire(turn: Turn) -> MessageTypeDef:
     return {"role": turn.role, "content": [_block_to_wire(b) for b in blocks]}
 
 
+def _converse_schema(schema: JsonObject) -> JsonObject:
+    """Top level reduced to type/properties/required.
+
+    Amazon Nova accepts only these three top-level keys (Nova user guide, tool definition);
+    Claude accepts the same subset. Extra arguments are still refused by the Pydantic input
+    model (extra="forbid") before any tool runs.
+    """
+    trimmed: JsonObject = {"type": "object", "properties": schema.get("properties", {})}
+    if "required" in schema:
+        trimmed["required"] = schema["required"]
+    return trimmed
+
+
 def _tool_to_wire(spec: ToolSpec) -> ToolTypeDef:
     return {
         "toolSpec": {
             "name": spec.name,
             "description": spec.description,
-            "inputSchema": {"json": spec.input_schema},
+            "inputSchema": {"json": _converse_schema(spec.input_schema)},
         }
     }
 
