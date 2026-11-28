@@ -115,7 +115,7 @@ class ChatService:
         answer = await self._orchestrator.answer(
             ctx, system.blocks, history_turns(history), message
         )
-        return tidy_reply(answer.text, serious)
+        return tidy_reply(answer.text, serious, message)
 
     async def reply(
         self, user_id: str, conversation_id: str | None, message: str, serious: bool
