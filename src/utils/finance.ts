@@ -1,6 +1,8 @@
 import { getCategory, type CategoryId } from '../data/categories';
 import type { Transaction } from '../types/models';
+import type { SeedStats } from '../data/seed';
 import { daysUntil, formatVND } from './format';
+import { shortDate } from './forecast';
 
 /** Giao dịch làm tiền đi ra (chi tiêu + chuyển khoản) */
 export const isOutflow = (t: Transaction) => t.type === 'expense' || t.type === 'transfer';
@@ -36,47 +38,54 @@ export function spendingByCategory(txs: Transaction[]) {
 export interface AccountStats {
   balance: number;
   spentThisMonth: number;
-  /** % đã chi so với thu nhập tháng */
-  spentPct: number;
   daysToPayday: number;
-  /** Số tiền có thể chi mỗi ngày tới kỳ lương */
-  perDay: number;
-  topThisMonth: { category: CategoryId; amount: number }[];
 }
 
+/** Số liệu tự sinh, chỉ dùng khi tài khoản không có trong seed. */
 export function getAccountStats(
-  profile: { balance: number; payday: number; monthlyIncome: number },
+  profile: { balance: number; payday: number },
   txs: Transaction[],
   now = new Date(),
 ): AccountStats {
-  const spentThisMonth = spentInMonth(txs, now);
-  const daysToPayday = daysUntil(profile.payday, now);
   return {
     balance: profile.balance,
-    spentThisMonth,
-    spentPct: profile.monthlyIncome ? Math.round((spentThisMonth / profile.monthlyIncome) * 100) : 0,
-    daysToPayday,
-    perDay: Math.max(0, Math.floor(profile.balance / Math.max(daysToPayday, 1) / 1000) * 1000),
-    topThisMonth: spendingByCategory(txs.filter((t) => isSameMonth(t.occurredAt, now))).slice(0, 4),
+    spentThisMonth: spentInMonth(txs, now),
+    daysToPayday: daysUntil(profile.payday, now),
   };
 }
 
-/** Điền chỗ trống {balance}, {spent}, ... trong câu trả lời mock. */
-export function fillTemplate(text: string, s: AccountStats, unit = 'đ') {
+const TOP_CATEGORIES = 4;
+
+/**
+ * Điền chỗ trống trong câu trả lời mock bằng số chuẩn của seed:
+ * {balance} {spent} {days} {payday} {topList} {leftover} {runOut} {daysBefore} {upcomingList} {upcomingTotal}.
+ * Không tự suy ra số mới (ví dụ tiền được tiêu mỗi ngày), giống luật "số liệu chỉ lấy từ tool".
+ */
+export function fillReply(text: string, s: SeedStats, unit = 'đ') {
   const money = (n: number) => (unit === 'đ' ? formatVND(n) : `${new Intl.NumberFormat('vi-VN').format(n)} ${unit}`);
   const topList = s.topThisMonth.length
-    ? s.topThisMonth.map(({ category, amount }) => {
-        const c = getCategory(category);
-        return `- ${c.icon} **${c.label}:** ${money(amount)}`;
-      }).join('\n')
+    ? s.topThisMonth
+        .slice(0, TOP_CATEGORIES)
+        .map(({ category, amount }) => {
+          const c = getCategory(category);
+          return `- ${c.icon} **${c.label}:** ${money(amount)}`;
+        })
+        .join('\n')
     : '- Chưa có khoản chi nào';
+  const upcomingList = s.upcoming.length
+    ? s.upcoming.map((p) => `- ${shortDate(p.dueDate)}: **${p.name}** ${money(p.amount)}`).join('\n')
+    : '- Không có khoản nào';
   const values: Record<string, string> = {
     balance: money(s.balance),
     spent: money(s.spentThisMonth),
-    spentPct: String(s.spentPct),
     days: String(s.daysToPayday),
-    perDay: money(s.perDay),
+    payday: shortDate(s.nextPayday),
     topList,
+    leftover: money(Math.max(s.shortfallAtPayday, 0)),
+    runOut: s.runOutDate ? shortDate(s.runOutDate) : '',
+    daysBefore: String(s.daysBeforePayday ?? 0),
+    upcomingList,
+    upcomingTotal: money(s.upcoming.reduce((sum, p) => sum + p.amount, 0)),
   };
   return text.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m);
 }

@@ -37,12 +37,12 @@ class ScriptedModel:
     """Fake LanguageModel: returns the scripted replies in order (repeating the last one)."""
 
     replies: list[LlmReply]
-    calls: list[tuple[str, list[Turn], list[str]]] = field(default_factory=list)
+    calls: list[tuple[tuple[str, ...], list[Turn], list[str]]] = field(default_factory=list)
 
     async def converse(
-        self, system: str, turns: Sequence[Turn], tools: Sequence[ToolSpec]
+        self, system: Sequence[str], turns: Sequence[Turn], tools: Sequence[ToolSpec]
     ) -> LlmReply:
-        self.calls.append((system, list(turns), [t.name for t in tools]))
+        self.calls.append((tuple(system), list(turns), [t.name for t in tools]))
         return self.replies[min(len(self.calls), len(self.replies)) - 1]
 
 
