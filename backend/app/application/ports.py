@@ -20,6 +20,32 @@ class StoredMessage:
     created_at: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class LedgerEntry:
+    """What is known about one requestId: still running, done (with its result) or failed."""
+
+    status: Literal["pending", "done", "failed"]
+    reply: str | None = None
+    conversation_id: str | None = None
+
+
+class RequestLedger(Protocol):
+    """Idempotency records (REQ#<requestId>), scoped to the current user."""
+
+    async def begin(
+        self, request_id: str, now: datetime, expires_at: datetime
+    ) -> LedgerEntry | None:
+        """Claim the id. None means "yours, go ahead"; otherwise the live entry someone else holds.
+
+        A failed or expired entry can be claimed again.
+        """
+        ...
+
+    async def finish(self, request_id: str, reply: str, conversation_id: str) -> None: ...
+
+    async def fail(self, request_id: str) -> None: ...
+
+
 class ConversationStore(Protocol):
     """Chat history, already scoped to the current user. Message text is data only."""
 
