@@ -1,26 +1,28 @@
-from uuid import uuid4
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Request
 
 from app.adapters.api.schemas import ChatRequest, ChatResponse
+from app.application.chat import ChatService
 
 router = APIRouter()
 
-# Placeholder until the orchestrator in application/ is wired in.
-MOCK_REPLY = (
-    "Mình đã nhận được tin nhắn của bạn. "
-    "Trợ lý AI đang được kết nối, bạn quay lại thử sau ít phút nhé."
-)
+
+def get_chat_service(request: Request) -> ChatService:
+    service = request.app.state.chat_service
+    if not isinstance(service, ChatService):
+        raise RuntimeError("chat service is not configured")
+    return service
 
 
-def _new_conversation_id() -> str:
-    return f"conv-{uuid4().hex[:12]}"
+ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
 
 
 @router.post("/chat")
-async def chat(request: ChatRequest) -> ChatResponse:
+async def chat(body: ChatRequest, service: ChatServiceDep) -> ChatResponse:
+    result = await service.reply(body.user_id, body.conversation_id, body.message, body.serious)
     return ChatResponse(
-        reply=MOCK_REPLY,
-        conversation_id=request.conversation_id or _new_conversation_id(),
-        request_id=request.request_id,
+        reply=result.reply,
+        conversation_id=result.conversation_id,
+        request_id=body.request_id,
     )

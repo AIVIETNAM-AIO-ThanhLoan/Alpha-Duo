@@ -10,6 +10,31 @@ Parameters:
     Type: String
     Default: ViBan
     Description: DynamoDB single table (docs/data-model.md)
+  BedrockModelId:
+    Type: String
+    Description: Model ID or inference profile ID passed to Converse (BEDROCK_MODEL_ID)
+  BedrockRegion:
+    Type: String
+    Description: Region where Bedrock is called (BEDROCK_REGION); may differ from the stack region
+  BedrockModelArns:
+    Type: CommaDelimitedList
+    Description: >-
+      Exact ARNs allowed for bedrock:InvokeModel. For an inference profile, list the
+      profile ARN and the foundation-model ARN in every region it routes to.
+  BedrockMaxTokens:
+    Type: Number
+    Default: 800
+    MinValue: 1
+    Description: Max output tokens per model call (BEDROCK_MAX_TOKENS)
+  EnabledTools:
+    Type: String
+    Default: runway,recurring_expenses
+    Description: Comma-separated tool names to register (ENABLED_TOOLS)
+  DemoToday:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^\d{4}-\d{2}-\d{2}$
+    Description: Empty uses the real date in Vietnam; YYYY-MM-DD pins "today" for a demo
 
 Globals:
   Function:
@@ -65,6 +90,11 @@ Resources:
           ALLOWED_ORIGINS: !Join [",", !Ref AllowedOrigins]
           LOG_LEVEL: INFO
           TABLE_NAME: !Ref VibanTable
+          ENABLED_TOOLS: !Ref EnabledTools
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_REGION: !Ref BedrockRegion
+          BEDROCK_MAX_TOKENS: !Ref BedrockMaxTokens
+          DEMO_TODAY: !Ref DemoToday
       # One role for the whole Lambda: no Scan, no DeleteItem, no other table. Tools get
       # read-only ports in code, so only the API and safety layers can write.
       Policies:
@@ -77,6 +107,10 @@ Resources:
                 - dynamodb:PutItem
                 - dynamodb:UpdateItem
               Resource: !GetAtt VibanTable.Arn
+            # Only the model(s) the app uses; no wildcard.
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource: !Ref BedrockModelArns
       Events:
         Proxy:
           Type: HttpApi

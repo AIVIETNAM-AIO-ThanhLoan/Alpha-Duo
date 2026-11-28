@@ -1,4 +1,13 @@
 import os
 
 # app.main builds the app at import time, so settings must exist before any test imports it.
-os.environ.setdefault("ALLOWED_ORIGINS", "http://localhost:5173")
+# These only build clients; tests never reach AWS (moto or fakes replace every call).
+for key, value in {
+    "ALLOWED_ORIGINS": "http://localhost:5173",
+    "ENABLED_TOOLS": "runway,recurring_expenses",
+    "TABLE_NAME": "ViBan",
+    "BEDROCK_MODEL_ID": "test.model-id-v1",
+    "BEDROCK_REGION": "ap-southeast-1",
+    "AWS_DEFAULT_REGION": "ap-southeast-1",
+}.items():
+    os.environ.setdefault(key, value)
