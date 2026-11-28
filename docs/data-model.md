@@ -1,6 +1,6 @@
 # Mô hình dữ liệu DynamoDB – Ví Bạn
 
-> **File dùng chung.** Sửa phải báo bên kia. Cập nhật 27/11/2026 theo phạm vi mới.
+> **File dùng chung.** Sửa phải báo bên kia. Cập nhật 28/11/2026: chốt múi giờ và script nạp dữ liệu mẫu (đã thống nhất với Nhã).
 >
 > **Nguồn chuẩn:** dữ liệu mẫu `scripts/seed-data.json`, sinh bởi `scripts/seed/generate.py`. Mọi thuộc tính dưới đây đều có trong file đó, trừ những chỗ ghi "chưa dùng trong dữ liệu mẫu".
 
@@ -22,8 +22,9 @@
 | Loại | Quy ước |
 |---|---|
 | Tiền | Số nguyên **đồng**, luôn dương. Thu hay chi do `type` quyết định. Không dùng số thực |
-| Thời điểm | ISO 8601 **giờ Việt Nam**: `2026-11-24T23:15:00+07:00`. Mọi thời điểm cùng múi `+07:00` nên so sánh chuỗi cũng là so sánh thời gian |
+| Thời điểm | ISO 8601 **giờ Việt Nam**: `2026-11-24T23:15:00+07:00`. Mọi bản ghi đều ghi `+07:00`, không ghi UTC (`Z`). Mọi thời điểm cùng múi nên so sánh chuỗi cũng là so sánh thời gian |
 | Ngày | `YYYY-MM-DD`, ví dụ `2026-11-26` |
+| "Hôm nay" | Backend tính theo múi giờ **`Asia/Ho_Chi_Minh`**, không theo giờ máy chủ (Lambda chạy UTC). Ví dụ 23:30 ngày 27/11 giờ Việt Nam vẫn là hôm nay 27/11, còn 00:30 ngày 28/11 là hôm nay 28/11. Dùng cho ngày lương kế tiếp, nhắc quá hạn, "tháng này" và cửa sổ 28 ngày |
 | Danh mục | Mã tiếng Anh, xem mục 5 |
 | Tài khoản mẫu | `userId` là `minh`, `lan`, `co-ha` |
 
@@ -237,12 +238,12 @@ aws dynamodb create-table \
 
 **Dữ liệu mẫu**
 - `scripts/seed-data.json` là **danh sách item JSON thường**, không phải dạng có kiểu của DynamoDB. Mỗi item đã có `PK`, `SK`, `entityType`.
-- Nạp được thẳng bằng `table.batch_writer()` của `boto3`.
 - Có 177 item cho 3 tài khoản.
-- Ngày tháng tính lùi từ ngày chạy bộ sinh. Trước khi nạp nên sinh lại theo ngày hiện tại:
+- **Script nạp:** `backend/tools/load_seed.py` (Nhã viết). Script **chỉ đọc** `scripts/seed-data.json` rồi ghi vào bảng bằng `table.batch_writer()` của `boto3`. Script không tự sinh hay sửa dữ liệu.
+- Ngày tháng tính lùi từ ngày chạy bộ sinh. Trước khi nạp nên sinh lại theo ngày hiện tại (giờ Việt Nam), rồi mới chạy script nạp:
 
 ```bash
-.venv/bin/python -m scripts.seed --today 2026-11-27
+.venv/bin/python -m scripts.seed --today 2026-11-28
 ```
 
 - Hồ sơ, kịch bản và đáp án của từng người: `docs/sample-personas.md`.
