@@ -77,8 +77,9 @@ def test_system_prompt_has_the_profile_but_never_the_message() -> None:
 
     _reply(setup, "co-ha")
 
-    system, turns, _ = setup.model.calls[0]
-    assert "Tên gọi: Cô Hà" in system and QUESTION not in system
+    (rules, user_block), turns, _ = setup.model.calls[0]
+    assert "Tên gọi: Cô Hà" in user_block and "Cô Hà" not in rules
+    assert QUESTION not in rules + user_block
     assert turns[-1] == Turn("user", (Text(QUESTION),))
 
 
@@ -115,7 +116,7 @@ def test_history_starts_with_user_and_alternates() -> None:
 
 class SlowModel(ScriptedModel):
     async def converse(
-        self, system: str, turns: Sequence[Turn], tools: Sequence[ToolSpec]
+        self, system: Sequence[str], turns: Sequence[Turn], tools: Sequence[ToolSpec]
     ) -> LlmReply:
         await asyncio.sleep(1)
         return await super().converse(system, turns, tools)
