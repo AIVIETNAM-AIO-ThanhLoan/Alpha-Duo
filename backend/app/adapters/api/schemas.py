@@ -1,25 +1,34 @@
-from typing import Literal
+from typing import Annotated
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import UUID4, BaseModel, ConfigDict, StringConstraints
+from pydantic.alias_generators import to_camel
 
-MAX_MESSAGES = 50
-MAX_CONTENT_CHARS = 4_000
-# Frontend sends a JPEG resized to <= 1024px as a data URL; Lambda caps payloads at 6 MB.
-MAX_IMAGE_CHARS = 3_000_000
+MAX_MESSAGE_CHARS = 1_000
+MAX_ID_CHARS = 64
 
-
-class ChatMessageIn(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str = Field(max_length=MAX_CONTENT_CHARS)
-
-
-class ChatRequest(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-
-    user_id: str = Field(alias="userId", min_length=1, max_length=100)
-    messages: list[ChatMessageIn] = Field(min_length=1, max_length=MAX_MESSAGES)
-    image: str | None = Field(default=None, max_length=MAX_IMAGE_CHARS)
+# Unknown ids must reach the handler (404 per contract), so only the length is checked here.
+Identifier = Annotated[str, StringConstraints(min_length=1, max_length=MAX_ID_CHARS)]
+MessageText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_CHARS)
+]
 
 
-class ChatResponse(BaseModel):
+class ApiModel(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel, validate_by_name=True, validate_by_alias=True
+    )
+
+
+class ChatRequest(ApiModel):
+    user_id: Identifier
+    conversation_id: Identifier | None = None
+    message: MessageText
+    request_id: UUID4
+    serious: bool = False
+
+
+class ChatResponse(ApiModel):
     reply: str
+    conversation_id: str
+    request_id: UUID
