@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from app.application.chat import Clock
+from app.application.chat import Clock, business_now
 from app.application.ports import FinanceReader
 from app.domain.forecast import forecast_runway, forecast_window_start
 
@@ -46,5 +46,5 @@ class SummaryService:
             payday=profile.payday,
             next_payday=f.next_payday,
             days_to_payday=f.days_to_payday,
-            as_of=self._clock.now().replace(microsecond=0),
+            as_of=business_now(self._clock).replace(microsecond=0),
         )

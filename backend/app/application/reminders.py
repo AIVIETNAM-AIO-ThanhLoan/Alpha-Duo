@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.application.chat import Clock
+from app.application.chat import Clock, business_now
 from app.application.ports import FinanceReader
 from app.domain.schedule import DuePayment, overdue_payments, upcoming
 
@@ -41,7 +41,7 @@ class ReminderService:
         active = [e for e in expenses if e.active]
         return ReminderCard(
             user_id=user_id,
-            as_of=self._clock.now().replace(microsecond=0),
+            as_of=business_now(self._clock).replace(microsecond=0),
             overdue=overdue_payments(reminders, expenses, today),
             upcoming=upcoming(active, today),
         )

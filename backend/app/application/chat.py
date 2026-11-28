@@ -29,11 +29,27 @@ class ChatTimeoutError(Exception):
 
 
 class Clock(Protocol):
+    """Two notions of "now", on purpose.
+
+    - today(): the business date. Every number shown to the user (forecasts, reminders,
+      asOf) uses it, so DEMO_TODAY can pin it for a demo.
+    - now(): the real instant. Only for storage order, rate-limit windows and TTLs, which
+      must keep moving even when the business date is pinned.
+    """
+
     def now(self) -> datetime:
-        """Timezone-aware current time in Vietnam."""
+        """Timezone-aware current time in Vietnam (never pinned)."""
         ...
 
-    def today(self) -> date: ...
+    def today(self) -> date:
+        """Business date in Vietnam; DEMO_TODAY when set."""
+        ...
+
+
+def business_now(clock: Clock) -> datetime:
+    """Real time of day on the business date; equals clock.now() when no date is pinned."""
+    now = clock.now()
+    return datetime.combine(clock.today(), now.timetz())
 
 
 @dataclass(frozen=True, slots=True)
