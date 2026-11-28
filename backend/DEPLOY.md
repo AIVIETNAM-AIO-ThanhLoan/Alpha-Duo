@@ -80,10 +80,10 @@ SAM hỏi tên stack (ví dụ `viban-backend`), region (`ap-southeast-1`), rồ
 | `TableName` | `ViBan` (mặc định) | Đổi tên nếu muốn chạy song song một stack thử |
 | `BedrockModelId` | `global.anthropic.claude-sonnet-4-6` | Model đã thử gọi được (mục 3.1). Không ghi cứng trong code |
 | `BedrockRegion` | `ap-southeast-1` (mặc định) | Region gọi Bedrock |
-| `BedrockModelArns` | Danh sách ARN, cách nhau bằng dấu phẩy | Chỉ các ARN này được `bedrock:InvokeModel`. Lấy như mục 3.2 |
+| `BedrockModelArns` | Ba ARN ở mục 3.3, cách nhau bằng dấu phẩy | Chỉ các ARN này được `bedrock:InvokeModel`. Cách lấy ở mục 3.2 |
 | `BedrockMaxTokens` | `800` (mặc định) | Số token đầu ra tối đa mỗi lần gọi model |
 | `EnabledTools` | `runway,recurring_expenses` (mặc định) | Tên tool cách nhau bằng dấu phẩy |
-| `DemoToday` | để trống (mặc định) | Trống = ngày thật theo giờ Việt Nam. Chỉ đặt `YYYY-MM-DD` khi cần cố định "hôm nay" cho buổi demo (xem mục 4) |
+| `DemoToday` | `2026-11-25` với dữ liệu mẫu hiện tại | Phải trùng ngày sinh dữ liệu mẫu, xem mục 3.3. Trống = ngày thật theo giờ Việt Nam |
 
 Các câu hỏi khác của `--guided`:
 - *Confirm changes before deploy*: `y`. Đọc danh sách thay đổi trước khi đồng ý.
@@ -124,6 +124,60 @@ aws bedrock get-inference-profile --region ap-southeast-1 \
 - Không tự ghép ARN theo trí nhớ: dạng ARN của profile `global.` có thể khác profile theo vùng, nên luôn chép từ kết quả lệnh.
 - Liệt kê model và profile khác: `aws bedrock list-inference-profiles --region ap-southeast-1` và `aws bedrock list-foundation-models --region ap-southeast-1 --by-provider anthropic`.
 
+### 3.3. Giá trị dùng cho dự án
+
+Đã thử với tài khoản dự án. `<ACCOUNT_ID>` là số tài khoản 12 chữ số trong `aws sts get-caller-identity`; **không ghi số thật vào repo**.
+
+| Tham số | Giá trị |
+|---|---|
+| `BedrockModelId` | `global.anthropic.claude-sonnet-4-6` |
+| `BedrockRegion` | `ap-southeast-1` |
+| `BedrockModelArns` | ba ARN dưới đây, cách nhau bằng dấu phẩy, không có dấu cách |
+| `DemoToday` | `2026-11-25` (khi dùng dữ liệu mẫu hiện tại) |
+
+Ba ARN cho `BedrockModelArns`:
+
+```text
+arn:aws:bedrock:ap-southeast-1:<ACCOUNT_ID>:inference-profile/global.anthropic.claude-sonnet-4-6
+arn:aws:bedrock:::foundation-model/anthropic.claude-sonnet-4-6
+arn:aws:bedrock:ap-southeast-1::foundation-model/anthropic.claude-sonnet-4-6
+```
+
+- ARN thứ nhất là inference profile (có account ID).
+- ARN thứ hai là foundation model không gắn region, dành cho định tuyến `global.`.
+- ARN thứ ba là foundation model ở Singapore.
+
+Deploy lại mà không qua `--guided` (giữ nguyên các tham số khác trong `samconfig.toml`):
+
+```bash
+sam deploy --parameter-overrides \
+  BedrockModelId=global.anthropic.claude-sonnet-4-6 \
+  BedrockRegion=ap-southeast-1 \
+  BedrockModelArns="arn:aws:bedrock:ap-southeast-1:<ACCOUNT_ID>:inference-profile/global.anthropic.claude-sonnet-4-6,arn:aws:bedrock:::foundation-model/anthropic.claude-sonnet-4-6,arn:aws:bedrock:ap-southeast-1::foundation-model/anthropic.claude-sonnet-4-6" \
+  DemoToday=2026-11-25
+```
+
+Lưu ý: khi có `--parameter-overrides`, hãy kiểm tra `AllowedOrigins` vẫn đúng trong bảng thay đổi mà SAM in ra trước khi đồng ý.
+
+**Chọn `DemoToday` cho khớp dữ liệu mẫu**
+
+Dữ liệu mẫu tính lùi từ ngày sinh dữ liệu. File hiện tại được sinh cho **25/11/2026**:
+- `scripts/seed-expectations.json` có `"today": "2026-11-25"`.
+- Giao dịch trong `scripts/seed-data.json` kéo dài từ 15/10 tới 25/11.
+- Lời nhắc từ 10/11 (khoản wifi quá hạn của Minh) tới 09/12 (14 ngày sau 25/11).
+
+Đọc lại ngày này trước mỗi lần deploy (Loan có thể đã sinh lại dữ liệu):
+
+```bash
+python3 -c "import json; print(json.load(open('scripts/seed-expectations.json'))['today'])"
+```
+
+- Demo bằng dữ liệu đang có: đặt `DemoToday` = ngày in ra (hiện là `2026-11-25`). Câu trả lời sẽ khớp đáp án trong `docs/sample-personas.md`, ví dụ Minh hết tiền 29/11, thiếu 2.406.071đ.
+- Nhờ Loan sinh lại dữ liệu đúng ngày demo (`python -m scripts.seed --today <ngày demo>`): để `DemoToday` trống nếu demo đúng ngày đó, hoặc đặt bằng ngày đó.
+- Để trống mà dữ liệu cũ: "hôm nay" trôi theo ngày thật, số liệu lệch khỏi đáp án (ví dụ ngày hết tiền của Minh đã qua).
+- `DemoToday` chỉ cố định "hôm nay" cho các phép tính (`runway`, `recurring_expenses`, `/summary`, `/reminders`). Giờ ghi tin nhắn, cửa sổ giới hạn tần suất và `asOf` vẫn dùng giờ thật.
+- Nạp lại dữ liệu sau khi Loan sinh lại (mục 4), rồi deploy lại nếu đổi `DemoToday`.
+
 ## 4. Sau khi deploy
 
 Lấy địa chỉ API và tên bảng từ Outputs:
@@ -140,7 +194,7 @@ curl https://<api-id>.execute-api.ap-southeast-1.amazonaws.com/health
 # {"status":"ok"}
 ```
 
-**Nạp dữ liệu mẫu** (bằng quyền của bạn trong CloudShell, không qua Lambda). Số liệu mẫu tính lùi từ ngày sinh dữ liệu: nên nhờ Loan sinh lại theo đúng ngày demo (`python -m scripts.seed --today <YYYY-MM-DD>` ở gốc repo, rồi tạo zip mới), hoặc đặt `DemoToday` bằng ngày đã sinh dữ liệu.
+**Nạp dữ liệu mẫu** (bằng quyền của bạn trong CloudShell, không qua Lambda). Số liệu mẫu tính lùi từ ngày sinh dữ liệu, nên `DemoToday` phải khớp với dữ liệu nạp vào (mục 3.3). Nếu Loan sinh lại dữ liệu thì tạo zip mới trước khi nạp.
 
 CloudShell có Python 3.13, còn `pyproject.toml` chỉ nhận 3.12 (cho Lambda). Vì vậy cài bằng `requirements.txt`, **không** dùng `pip install -e .`:
 
