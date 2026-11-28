@@ -29,6 +29,7 @@ class TopSpendingCategory(BaseModel):
 class RunwayOutput(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, validate_by_name=True)
 
+    today: date
     balance: int
     daily_variable: int
     next_payday: date
@@ -41,9 +42,10 @@ class RunwayOutput(BaseModel):
     top_spending_category: TopSpendingCategory | None
 
     @classmethod
-    def from_result(cls, result: RunwayResult) -> Self:
+    def from_result(cls, today: date, result: RunwayResult) -> Self:
         f = result.forecast
         return cls(
+            today=today,
             balance=f.balance,
             daily_variable=f.daily_variable,
             next_payday=f.next_payday,
@@ -59,16 +61,19 @@ class RunwayOutput(BaseModel):
 
 class RunwayTool:
     name: str = "runway"
-    version: str = "1.1.0"
+    version: str = "1.2.0"
     description: str = (
         "Forecast whether the user's money lasts until the next payday. Call it for questions "
         "about the current balance, having enough money until payday, when money runs out, "
         "how much is left or missing at payday, days until payday, or how much was spent "
         "this month. Takes no arguments: data always comes from the user's own account, so "
         "never pass numbers from the conversation. Amounts are whole dong (VND). "
+        "today is the date every field is computed for; use it, not your own idea of the date. "
+        "daysToPayday is how many days from today until nextPayday. "
         "shortfallAtPayday is the balance at the end of payday before salary arrives; a "
         "negative value means the user is short by that amount. runOutDate is null when "
-        "the money lasts. daysBeforePayday is how many days before payday the money runs out. "
+        "the money lasts. daysBeforePayday is how many days the money runs out BEFORE "
+        "payday (runOutDate to nextPayday); it is not the number of days until payday. "
         "topSpendingCategory is where most non-fixed spending went in the last 28 days "
         "(use its Vietnamese label when suggesting what to cut); null if there was none."
     )
@@ -77,7 +82,7 @@ class RunwayTool:
     risk: Risk = "read"
 
     async def run(self, ctx: ToolContext, data: RunwayInput) -> RunwayOutput:
-        return RunwayOutput.from_result(await load_forecast(ctx))
+        return RunwayOutput.from_result(ctx.today, await load_forecast(ctx))
 
 
 TOOL = RunwayTool()

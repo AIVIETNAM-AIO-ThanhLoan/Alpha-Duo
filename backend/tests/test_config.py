@@ -1,7 +1,18 @@
+from datetime import date
+
 import pytest
 from pydantic import ValidationError
 
-from app.config import BedrockSettings
+from app.config import BedrockSettings, Settings
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("2026-11-25", date(2026, 11, 25)), ("", None)])
+def test_demo_today_is_read_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, raw: str, expected: date | None
+) -> None:
+    monkeypatch.setenv("DEMO_TODAY", raw)
+
+    assert Settings(_env_file=None).demo_today == expected
 
 
 def test_bedrock_settings_come_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
