@@ -8,17 +8,11 @@ import pytest
 from boto3.dynamodb.conditions import Key
 from fastapi.testclient import TestClient
 
-from app import modules as tool_modules
-from app.adapters.dynamodb.conversations import DynamoConversationStore
-from app.adapters.dynamodb.finance import DynamoFinanceReader
-from app.adapters.prompts import read_system_prompt
-from app.application.chat import ChatService, UserScope
 from app.application.llm import LlmReply, Text, ToolCall, ToolReturn
-from app.application.orchestrator import Orchestrator
-from app.application.registry import discover
+from app.application.safety import GuardedChat
 from app.config import Settings
 from app.domain.models import VN_TZ
-from app.main import create_app
+from app.main import build_services, create_app
 from tests.dynamo import moto_table, put_seed_items
 from tests.fakes import FixedClock, ScriptedModel
 from tests.seed_data import expectations
@@ -37,17 +31,10 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, ScriptedM
     )
     with moto_table(monkeypatch) as table:
         put_seed_items(table)
-        service = ChatService(
-            Orchestrator(model, discover(tool_modules, ["runway", "recurring_expenses"])),
-            read_system_prompt("v1"),
-            lambda uid: UserScope(
-                DynamoFinanceReader(table, uid), DynamoConversationStore(table, uid)
-            ),
-            FixedClock(datetime(2026, 11, 25, 9, 30, tzinfo=VN_TZ)),
-            lambda: "conv-new",
-        )
-        app = create_app(Settings(allowed_origins=["http://localhost:5173"]), service)
-        yield TestClient(app), model, table
+        settings = Settings(allowed_origins=["http://localhost:5173"])
+        clock = FixedClock(datetime(2026, 11, 25, 9, 30, tzinfo=VN_TZ))
+        services = build_services(settings, table, model, clock, new_id=lambda: "conv-new")
+        yield TestClient(create_app(settings, services)), model, table
 
 
 def _body(**overrides: Any) -> dict[str, Any]:
@@ -112,4 +99,22 @@ def test_existing_seed_conversation_continues(env: Any) -> None:
 def test_default_wiring_builds_from_environment_without_network() -> None:
     app = create_app(Settings(allowed_origins=["http://localhost:5173"]))
 
-    assert isinstance(app.state.chat_service, ChatService)
+    assert isinstance(app.state.chat_service, GuardedChat)
+
+
+def test_same_request_id_twice_answers_once(env: Any) -> None:
+    client, model, table = env
+
+    first = client.post("/chat", json=_body())
+    second = client.post("/chat", json=_body(message="tin khác, cùng requestId"))
+
+    assert second.status_code == 200 and second.json() == first.json()
+    assert len(model.calls) == 2  # both rounds belong to the first request only
+    saved = table.query(
+        KeyConditionExpression=Key("PK").eq("USER#minh")
+        & Key("SK").begins_with("CONV#conv-new#MSG#")
+    )["Items"]
+    assert len(saved) == 2
+    ledger = table.get_item(Key={"PK": "USER#minh", "SK": f"REQ#{REQUEST_ID}"})["Item"]
+    assert ledger["status"] == "done"
+    assert ledger["expiresAt"] == int(datetime(2026, 11, 25, 9, 40, tzinfo=VN_TZ).timestamp())

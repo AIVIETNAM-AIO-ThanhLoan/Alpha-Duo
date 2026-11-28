@@ -1,3 +1,8 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -11,26 +16,39 @@ from app.adapters.bedrock.converse import BedrockConverseModel, make_client
 from app.adapters.clock import VietnamClock
 from app.adapters.dynamodb.conversations import DynamoConversationStore
 from app.adapters.dynamodb.finance import DynamoFinanceReader
+from app.adapters.dynamodb.requests import DynamoRequestLedger
 from app.adapters.dynamodb.table import open_table
 from app.adapters.prompts import read_system_prompt
-from app.application.chat import ChatService, UserScope
+from app.application.chat import ChatService, Clock, UserScope
+from app.application.llm import LanguageModel
 from app.application.orchestrator import Orchestrator
 from app.application.registry import discover
+from app.application.safety import GuardedChat
 from app.application.summary import SummaryService
 from app.config import BedrockSettings, Settings, get_settings
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.service_resource import Table
 
 
 def new_conversation_id() -> str:
     return f"conv-{uuid4().hex[:12]}"
 
 
+@dataclass(frozen=True, slots=True)
+class Services:
+    chat: GuardedChat
+    summary: SummaryService
+
+
 def build_services(
-    settings: Settings, bedrock: BedrockSettings
-) -> tuple[ChatService, SummaryService]:
+    settings: Settings,
+    table: Table,
+    model: LanguageModel,
+    clock: Clock,
+    new_id: Callable[[], str] = new_conversation_id,
+) -> Services:
     """Composition root: the only place that picks concrete adapters. No network calls."""
-    table = open_table(settings.table_name)
-    clock = VietnamClock(settings.demo_today)
-    model = BedrockConverseModel(make_client(bedrock.region), bedrock.model_id, bedrock.max_tokens)
 
     def scope_for(user_id: str) -> UserScope:
         return UserScope(
@@ -42,25 +60,28 @@ def build_services(
         read_system_prompt(settings.prompt_version),
         scope_for,
         clock,
-        new_conversation_id,
+        new_id,
     )
-    summary_service = SummaryService(lambda uid: DynamoFinanceReader(table, uid), clock)
-    return chat_service, summary_service
+    return Services(
+        chat=GuardedChat(chat_service, lambda uid: DynamoRequestLedger(table, uid), clock),
+        summary=SummaryService(lambda uid: DynamoFinanceReader(table, uid), clock),
+    )
 
 
-def create_app(
-    settings: Settings | None = None,
-    chat_service: ChatService | None = None,
-    summary_service: SummaryService | None = None,
-) -> FastAPI:
+def default_services(settings: Settings) -> Services:
+    bedrock = BedrockSettings()
+    model = BedrockConverseModel(make_client(bedrock.region), bedrock.model_id, bedrock.max_tokens)
+    return build_services(
+        settings, open_table(settings.table_name), model, VietnamClock(settings.demo_today)
+    )
+
+
+def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
     settings = settings or get_settings()
+    services = services or default_services(settings)
     app = FastAPI(title="Ví Bạn API")
-    if chat_service is None or summary_service is None:
-        default_chat, default_summary = build_services(settings, BedrockSettings())
-        chat_service = chat_service or default_chat
-        summary_service = summary_service or default_summary
-    app.state.chat_service = chat_service
-    app.state.summary_service = summary_service
+    app.state.chat_service = services.chat
+    app.state.summary_service = services.summary
     # Order matters: the last middleware added is the outermost, and CORS must wrap
     # every response, including 500s.
     install_error_handling(app)
