@@ -139,7 +139,7 @@ async def run(
         )
         try:
             answer = await orchestrator.answer(
-                ToolContext(s["userId"], today, finance), system, [], s["message"]
+                ToolContext(s["userId"], today, finance), system.blocks, [], s["message"]
             )
         except LanguageModelError as exc:
             results.append(Result(s["id"], False, [f"model error: {exc}"], "", [], "unknown"))
