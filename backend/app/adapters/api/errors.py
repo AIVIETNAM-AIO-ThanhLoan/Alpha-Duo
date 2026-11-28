@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
 from app.application.chat import ChatTimeoutError
+from app.application.limits import PER_DAY, RateLimitedError
 from app.application.llm import LanguageModelError
 from app.application.ports import ConversationNotFoundError, ProfileNotFoundError
 
@@ -22,6 +23,7 @@ class ErrorCode(StrEnum):
     VALIDATION_ERROR = "VALIDATION_ERROR"
     USER_NOT_FOUND = "USER_NOT_FOUND"
     CONVERSATION_NOT_FOUND = "CONVERSATION_NOT_FOUND"
+    RATE_LIMITED = "RATE_LIMITED"
     INTERNAL = "INTERNAL"
 
 
@@ -29,7 +31,12 @@ _STATUS = {
     ErrorCode.VALIDATION_ERROR: 400,
     ErrorCode.USER_NOT_FOUND: 404,
     ErrorCode.CONVERSATION_NOT_FOUND: 404,
+    ErrorCode.RATE_LIMITED: 429,
     ErrorCode.INTERNAL: 500,
+}
+RATE_MESSAGES = {
+    "minute": "Bạn nhắn hơi nhanh, đợi chút rồi thử lại nhé.",
+    "day": f"Hôm nay bạn đã nhắn đủ {PER_DAY} tin rồi, mai mình trò chuyện tiếp nhé.",
 }
 MESSAGES = {
     ErrorCode.VALIDATION_ERROR: (
@@ -39,13 +46,29 @@ MESSAGES = {
     ErrorCode.CONVERSATION_NOT_FOUND: (
         "Cuộc trò chuyện này không còn nữa, mình bắt đầu cuộc mới nhé."
     ),
+    ErrorCode.RATE_LIMITED: RATE_MESSAGES["minute"],
     ErrorCode.INTERNAL: "Trợ lý đang gặp trục trặc, bạn thử lại sau ít phút nhé.",
 }
 
 
-def error_response(code: ErrorCode) -> JSONResponse:
+def error_response(
+    code: ErrorCode, message: str | None = None, headers: dict[str, str] | None = None
+) -> JSONResponse:
     return JSONResponse(
-        status_code=_STATUS[code], content={"error": {"code": code, "message": MESSAGES[code]}}
+        status_code=_STATUS[code],
+        content={"error": {"code": code, "message": message or MESSAGES[code]}},
+        headers=headers,
+    )
+
+
+async def _rate_limited(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, RateLimitedError):
+        raise exc
+    logger.info("rate_limited window=%s retry_after=%d", exc.window, exc.retry_after)
+    return error_response(
+        ErrorCode.RATE_LIMITED,
+        RATE_MESSAGES[exc.window],
+        {"Retry-After": str(exc.retry_after)},
     )
 
 
@@ -86,6 +109,7 @@ def install_error_handling(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation)
     app.add_exception_handler(ProfileNotFoundError, _user_not_found)
     app.add_exception_handler(ConversationNotFoundError, _conversation_not_found)
+    app.add_exception_handler(RateLimitedError, _rate_limited)
     app.add_exception_handler(ChatTimeoutError, _known_failure)
     app.add_exception_handler(LanguageModelError, _known_failure)
     app.add_middleware(UnhandledErrorMiddleware)

@@ -10,13 +10,20 @@ import pytest
 import app.modules
 from app.adapters.prompts import read_system_prompt
 from app.application.chat import ChatService, ChatTimeoutError, UserScope
+from app.application.limits import RateLimiter
 from app.application.llm import LanguageModelError, LlmReply, Text, ToolSpec, Turn
 from app.application.orchestrator import Orchestrator
 from app.application.ports import LedgerEntry
 from app.application.registry import discover
 from app.application.safety import GuardedChat
 from app.domain.models import VN_TZ
-from tests.fakes import FixedClock, InMemoryConversations, InMemoryFinance, ScriptedModel
+from tests.fakes import (
+    FixedClock,
+    InMemoryConversations,
+    InMemoryCounter,
+    InMemoryFinance,
+    ScriptedModel,
+)
 from tests.seed_data import seed_user
 
 NOW = datetime(2026, 11, 25, 9, 30, tzinfo=VN_TZ)
@@ -73,7 +80,9 @@ def _guard(
         FixedClock(NOW),
         lambda: "conv-1",
     )
-    return GuardedChat(chat, lambda uid: shared, FixedClock(NOW), wait, 0.01), conversations
+    limiter = RateLimiter(lambda uid: InMemoryCounter(), FixedClock(NOW))
+    guard = GuardedChat(chat, lambda uid: shared, FixedClock(NOW), limiter, wait, 0.01)
+    return guard, conversations
 
 
 def test_duplicate_sent_while_running_waits_for_the_same_answer() -> None:

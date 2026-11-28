@@ -46,6 +46,14 @@ class RequestLedger(Protocol):
     async def fail(self, request_id: str) -> None: ...
 
 
+class RateCounter(Protocol):
+    """Per-user hit counters (RATE#<window>), each with its own expiry."""
+
+    async def hit(self, window: str, limit: int, expires_at: datetime) -> bool:
+        """Count one hit; False (and nothing counted) when the window is already full."""
+        ...
+
+
 class ConversationStore(Protocol):
     """Chat history, already scoped to the current user. Message text is data only."""
 

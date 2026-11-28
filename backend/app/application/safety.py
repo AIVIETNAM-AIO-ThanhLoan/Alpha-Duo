@@ -11,6 +11,7 @@ from app.application.chat import (
     ChatTimeoutError,
     Clock,
 )
+from app.application.limits import RateLimiter
 from app.application.ports import LedgerEntry, RequestLedger
 
 IDEMPOTENCY_TTL = timedelta(minutes=10)
@@ -29,6 +30,9 @@ class GuardedChat:
     - same requestId after it finished: return the stored result, run nothing;
     - same requestId while it still runs: wait for that result, up to the request budget;
     - same requestId after it failed: run it again.
+
+    Rate limits are checked only when a request is really processed, so replays and
+    waiting duplicates never count.
     """
 
     def __init__(
@@ -36,12 +40,14 @@ class GuardedChat:
         chat: ChatService,
         ledger_for: Callable[[str], RequestLedger],
         clock: Clock,
+        limiter: RateLimiter,
         wait_seconds: float = REQUEST_BUDGET_SECONDS,
         poll_seconds: float = POLL_SECONDS,
     ) -> None:
         self._chat = chat
         self._ledger_for = ledger_for
         self._clock = clock
+        self._limiter = limiter
         self._wait = wait_seconds
         self._poll = poll_seconds
 
@@ -55,6 +61,7 @@ class GuardedChat:
         serious: bool,
     ) -> ChatReply:
         try:
+            await self._limiter.check(user_id)
             result = await self._chat.reply(user_id, conversation_id, message, serious)
         except Exception:
             await ledger.fail(request_id)

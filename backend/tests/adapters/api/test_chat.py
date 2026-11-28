@@ -1,8 +1,10 @@
 """POST /chat end to end: real ChatService and DynamoDB adapters on moto, fake AI."""
 
 from collections.abc import Iterator
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from boto3.dynamodb.conditions import Key
@@ -17,6 +19,7 @@ from tests.dynamo import moto_table, put_seed_items
 from tests.fakes import FixedClock, ScriptedModel
 from tests.seed_data import expectations
 
+ORIGIN = "http://localhost:5173"
 REQUEST_ID = "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
 QUESTION = "Còn đủ tiền tới lương không?"
 
@@ -100,6 +103,50 @@ def test_default_wiring_builds_from_environment_without_network() -> None:
     app = create_app(Settings(allowed_origins=["http://localhost:5173"]))
 
     assert isinstance(app.state.chat_service, GuardedChat)
+
+
+@dataclass
+class TickingClock:
+    """Moves 1 ms per read, so each turn gets its own message keys."""
+
+    moment: datetime
+
+    def now(self) -> datetime:
+        self.moment += timedelta(milliseconds=1)
+        return self.moment
+
+    def today(self) -> date:
+        return self.moment.date()
+
+
+def test_eleventh_message_in_a_minute_gets_429_and_replays_are_free(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = ScriptedModel([LlmReply((Text("ok"),), "end_turn", 1, 1)])
+    clock = TickingClock(datetime(2026, 11, 25, 9, 30, 30, tzinfo=VN_TZ))
+    with moto_table(monkeypatch) as table:
+        put_seed_items(table)
+        settings = Settings(allowed_origins=[ORIGIN])
+        client = TestClient(create_app(settings, build_services(settings, table, model, clock)))
+        _assert_minute_limit(client)
+
+
+def _assert_minute_limit(client: TestClient) -> None:
+    ids = [str(uuid4()) for _ in range(11)]
+    for request_id in ids[:10]:
+        assert client.post("/chat", json=_body(requestId=request_id)).status_code == 200
+
+    refused = client.post("/chat", json=_body(requestId=ids[10]), headers={"Origin": ORIGIN})
+    replay = client.post("/chat", json=_body(requestId=ids[0]))
+
+    assert refused.status_code == 429
+    assert refused.json()["error"] == {
+        "code": "RATE_LIMITED",
+        "message": "Bạn nhắn hơi nhanh, đợi chút rồi thử lại nhé.",
+    }
+    assert refused.headers["retry-after"] == "30"
+    assert refused.headers["access-control-allow-origin"] == ORIGIN
+    assert replay.status_code == 200  # an already answered requestId is not counted
 
 
 def test_same_request_id_twice_answers_once(env: Any) -> None:

@@ -16,10 +16,12 @@ from app.adapters.bedrock.converse import BedrockConverseModel, make_client
 from app.adapters.clock import VietnamClock
 from app.adapters.dynamodb.conversations import DynamoConversationStore
 from app.adapters.dynamodb.finance import DynamoFinanceReader
+from app.adapters.dynamodb.rate import DynamoRateCounter
 from app.adapters.dynamodb.requests import DynamoRequestLedger
 from app.adapters.dynamodb.table import open_table
 from app.adapters.prompts import read_system_prompt
 from app.application.chat import ChatService, Clock, UserScope
+from app.application.limits import RateLimiter
 from app.application.llm import LanguageModel
 from app.application.orchestrator import Orchestrator
 from app.application.registry import discover
@@ -62,8 +64,9 @@ def build_services(
         clock,
         new_id,
     )
+    limiter = RateLimiter(lambda uid: DynamoRateCounter(table, uid), clock)
     return Services(
-        chat=GuardedChat(chat_service, lambda uid: DynamoRequestLedger(table, uid), clock),
+        chat=GuardedChat(chat_service, lambda uid: DynamoRequestLedger(table, uid), clock, limiter),
         summary=SummaryService(lambda uid: DynamoFinanceReader(table, uid), clock),
     )
 

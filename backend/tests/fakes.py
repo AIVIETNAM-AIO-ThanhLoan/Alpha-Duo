@@ -65,6 +65,17 @@ class InMemoryConversations:
         self.messages[conversation_id].append(message)
 
 
+@dataclass
+class InMemoryCounter:
+    hits: dict[str, int] = field(default_factory=dict)
+
+    async def hit(self, window: str, limit: int, expires_at: datetime) -> bool:
+        if self.hits.get(window, 0) >= limit:
+            return False
+        self.hits[window] = self.hits.get(window, 0) + 1
+        return True
+
+
 @dataclass(frozen=True)
 class FixedClock:
     moment: datetime
