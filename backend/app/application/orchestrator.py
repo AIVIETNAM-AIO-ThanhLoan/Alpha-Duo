@@ -1,8 +1,17 @@
 import logging
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from app.application.llm import LanguageModel, Text, ToolCall, ToolReturn, ToolSpec, Turn
+from app.application.llm import (
+    LanguageModel,
+    LanguageModelError,
+    Text,
+    ToolCall,
+    ToolReturn,
+    ToolSpec,
+    Turn,
+)
 from app.application.tools import BoundTool, ToolContext, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -20,8 +29,28 @@ class Answer:
     output_tokens: int
 
 
-def _limit(text: str) -> str:
-    text = text.strip()
+# Some models (e.g. Amazon Nova) write their reasoning into the visible text.
+_THINKING_BLOCK = re.compile(r"<thinking\b[^>]*>.*?</thinking\s*>", re.IGNORECASE | re.DOTALL)
+_UNCLOSED_THINKING = re.compile(r"<thinking\b[^>]*>.*\Z", re.IGNORECASE | re.DOTALL)
+_STRAY_CLOSING_TAG = re.compile(r"</thinking\s*>", re.IGNORECASE)
+
+
+class EmptyReplyError(LanguageModelError):
+    """The model produced no answer the user can see (nothing is saved; API says INTERNAL)."""
+
+
+def strip_thinking(text: str) -> str:
+    """Drop every <thinking>...</thinking> block, any unclosed one (to the end) and stray
+    closing tags, then trim surrounding whitespace."""
+    text = _THINKING_BLOCK.sub("", text)
+    text = _UNCLOSED_THINKING.sub("", text)
+    return _STRAY_CLOSING_TAG.sub("", text).strip()
+
+
+def _visible_reply(text: str) -> str:
+    text = strip_thinking(text)
+    if not text:
+        raise EmptyReplyError("model reply is empty after removing thinking")
     return text if len(text) <= MAX_REPLY_CHARS else text[: MAX_REPLY_CHARS - 1] + "…"
 
 
@@ -72,7 +101,7 @@ class Orchestrator:
             calls = [b for b in reply.blocks if isinstance(b, ToolCall)]
             if not calls:
                 text = "".join(b.text for b in reply.blocks if isinstance(b, Text))
-                return Answer(_limit(text) or FALLBACK_REPLY, tuple(called), tokens_in, tokens_out)
+                return Answer(_visible_reply(text), tuple(called), tokens_in, tokens_out)
             turns.append(Turn("assistant", reply.blocks))
             returns = [await self._run(ctx, call) for call in calls]
             called.extend(call.name for call in calls)

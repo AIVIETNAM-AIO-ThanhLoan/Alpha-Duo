@@ -121,6 +121,48 @@ class TickingClock:
         return self.moment.date()
 
 
+def _client_with_reply(
+    monkeypatch: pytest.MonkeyPatch, text: str
+) -> Iterator[tuple[TestClient, Any]]:
+    model = ScriptedModel([LlmReply((Text(text),), "end_turn", 1, 1)])
+    with moto_table(monkeypatch) as table:
+        put_seed_items(table)
+        settings = Settings(allowed_origins=[ORIGIN])
+        clock = FixedClock(datetime(2026, 11, 25, 9, 30, tzinfo=VN_TZ))
+        services = build_services(settings, table, model, clock, new_id=lambda: "conv-t")
+        yield TestClient(create_app(settings, services)), table
+
+
+def _saved(table: Any) -> list[dict[str, Any]]:
+    key = Key("PK").eq("USER#minh") & Key("SK").begins_with("CONV#conv-t")
+    items: list[dict[str, Any]] = table.query(KeyConditionExpression=key)["Items"]
+    return items
+
+
+def test_thinking_is_stripped_before_saving_and_returning(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = (
+        "<thinking>Based on the `runway` tool...\nmore</thinking>\n\n"
+        "Còn **10** ngày nữa là tới lương."
+    )
+    for client, table in _client_with_reply(monkeypatch, raw):
+        response = client.post("/chat", json=_body())
+
+        assert response.status_code == 200
+        assert response.json()["reply"] == "Còn **10** ngày nữa là tới lương."
+        stored = [m["content"] for m in _saved(table) if m.get("role") == "assistant"]
+        assert stored == ["Còn **10** ngày nữa là tới lương."]
+
+
+def test_reply_that_is_only_thinking_is_a_contract_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    for client, table in _client_with_reply(monkeypatch, "<thinking>only reasoning</thinking>\n"):
+        response = client.post("/chat", json=_body(), headers={"Origin": ORIGIN})
+
+        assert response.status_code == 500
+        assert response.json()["error"]["code"] == "INTERNAL"
+        assert response.headers["access-control-allow-origin"] == ORIGIN
+        assert _saved(table) == []  # no conversation, no messages
+
+
 def test_eleventh_message_in_a_minute_gets_429_and_replays_are_free(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
