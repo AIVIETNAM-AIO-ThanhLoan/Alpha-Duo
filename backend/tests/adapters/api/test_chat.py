@@ -93,7 +93,9 @@ def test_existing_seed_conversation_continues(env: Any) -> None:
 
     assert response.status_code == 200 and response.json()["conversationId"] == "conv-001"
     assert len(model.calls[0][1]) > 1  # yesterday's history went to the model
-    assert "`serious` = true" in model.calls[0][0]
+    rules, user_block = model.calls[0][0]
+    assert "Chế độ nghiêm túc: true" in user_block
+    assert "Chế độ nghiêm túc: true" not in rules  # the rules block never changes per request
 
 
 def test_default_wiring_builds_from_environment_without_network() -> None:
