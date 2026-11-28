@@ -20,6 +20,9 @@ class RunwayForecast:
     next_payday: date
     days_to_payday: int
     run_out_date: date | None
+    # Days from today to run_out_date; 0 when the money lasts until payday.
+    days_until_broke: int
+    # Days between run_out_date and payday (how long the user is without money).
     days_before_payday: int | None
     shortfall_at_payday: int
     spent_this_month: int
@@ -111,6 +114,7 @@ def forecast_runway(
         next_payday=payday,
         days_to_payday=(payday - today).days,
         run_out_date=run_out,
+        days_until_broke=(run_out - today).days if run_out else 0,
         days_before_payday=(payday - run_out).days if run_out else None,
         shortfall_at_payday=balance,
         spent_this_month=spent_this_month(transactions, today),

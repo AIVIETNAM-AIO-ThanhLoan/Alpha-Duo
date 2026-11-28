@@ -65,8 +65,9 @@ def test_minh_question_calls_runway_with_seed_numbers() -> None:
     tool_result = setup.model.calls[1][1][-1].blocks[0]
     assert isinstance(tool_result, ToolReturn) and tool_result.ok
     expected = expectations()["users"]["minh"]
-    for key in ("balance", "runOutDate", "shortfallAtPayday", "nextPayday"):
+    for key in ("balance", "shortfallAtPayday", "nextPayday"):
         assert tool_result.content[key] == expected[key]
+    assert tool_result.content["brokeDate"] == expected["runOutDate"]
     saved = setup.conversations.messages["conv-test"]
     assert [(m.role, m.content) for m in saved] == [("user", QUESTION), ("assistant", reply.reply)]
     assert saved[0].created_at < saved[1].created_at

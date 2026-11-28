@@ -59,9 +59,10 @@ def test_minh_gets_runway_numbers_and_the_turn_is_saved(env: Any) -> None:
     result = model.calls[1][1][-1].blocks[0]
     assert isinstance(result, ToolReturn) and result.ok
     expected = expectations()["users"]["minh"]
-    for key in ("balance", "runOutDate", "shortfallAtPayday", "nextPayday"):
+    for key in ("balance", "shortfallAtPayday", "nextPayday"):
         assert result.content[key] == expected[key]
-    assert result.content["daysBeforePayday"] == 6  # 29/11 -> 05/12, not in the expectations file
+    assert result.content["brokeDate"] == expected["runOutDate"]
+    assert result.content["daysUntilBroke"] == 4  # 25/11 -> 29/11, not in the expectations file
     saved = table.query(
         KeyConditionExpression=Key("PK").eq("USER#minh")
         & Key("SK").begins_with("CONV#conv-new#MSG#")

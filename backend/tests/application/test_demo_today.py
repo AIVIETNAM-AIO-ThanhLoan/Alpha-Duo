@@ -52,7 +52,8 @@ def test_runway_tells_the_model_which_day_it_computed_for() -> None:
     content = asyncio.run(tool.invoke(ToolContext("minh", DEMO_DAY, _finance("minh")), {})).content
 
     assert content["today"] == "2026-11-25"
-    assert (content["daysToPayday"], content["daysBeforePayday"]) == (10, 6)
+    assert (content["daysToPayday"], content["daysUntilBroke"]) == (10, 4)
+    assert content["shortfallDaysBeforePayday"] == 6
 
 
 def test_rate_limits_keep_using_the_real_clock() -> None:
