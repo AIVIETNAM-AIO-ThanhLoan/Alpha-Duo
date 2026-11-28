@@ -55,6 +55,16 @@ def test_minh_runs_out_six_days_before_payday() -> None:
 
     assert not result.enough
     assert result.days_before_payday == 6
+    assert result.days_until_broke == 4  # 25/11 -> 29/11
+
+
+def test_days_until_broke_is_zero_when_money_lasts() -> None:
+    user = seed_user("lan")
+
+    result = forecast_runway(user.profile, user.expenses, user.transactions, seed_today())
+
+    assert result.enough and result.run_out_date is None
+    assert result.days_until_broke == 0 and result.days_before_payday is None
 
 
 def test_only_minh_has_an_overdue_reminder() -> None:

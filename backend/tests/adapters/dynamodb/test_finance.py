@@ -88,5 +88,6 @@ def test_runway_on_dynamodb_matches_seed_expectations(
     result = asyncio.run(tool.invoke(ctx, {}))
 
     expected = expectations()["users"][user_id]
-    for key in ("balance", "dailyVariable", "nextPayday", "runOutDate", "shortfallAtPayday"):
+    for key in ("balance", "dailyVariable", "nextPayday", "shortfallAtPayday"):
         assert result.content[key] == expected[key]
+    assert result.content["brokeDate"] == expected["runOutDate"]
