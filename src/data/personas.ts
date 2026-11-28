@@ -4,8 +4,8 @@
  * - Phần giao diện: avatar, lời chào, câu gợi ý, câu trả lời mock với giọng riêng
  *
  * Giao dịch được sinh tự động (~30 giao dịch / 6 tuần) bởi `buildAccount` từ các mẫu bên dưới.
- * Câu trả lời mock có chỗ trống {balance} {spent} {spentPct} {days} {perDay} {topList}
- * được điền từ dữ liệu giao dịch.
+ * Câu trả lời mock có chỗ trống ({balance}, {spent}, ...) được điền bằng số chuẩn trong seed
+ * (src/data/seed.ts), cùng số với thẻ tóm tắt và backend. Danh sách chỗ trống: `fillReply` trong utils/finance.ts.
  */
 import type { DemoAccount } from '../types';
 import { buildAccount, type AccountSeed } from './generate';
@@ -28,10 +28,12 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
         spending: [
           'Tháng này bạn đã chi **{spent}** rồi đó 😅\n\nTop khoản chi:\n{topList}\n\nNhớ chừa lại chút để cuối tháng không phải ăn mì gói nha 😉',
         ],
-        enough: [
-          'Còn **{balance}**, {days} ngày nữa mới có trợ cấp 🤔\n\nTức là mỗi ngày tiêu tối đa khoảng **{perDay}** thôi nha. Bớt order đồ ăn đêm là ổn liền 🙏',
+        enough: ['Ổn áp nha, còn **{balance}**, tới ngày nhận trợ cấp {payday} vẫn dư **{leftover}** 😎'],
+        // Thiếu tiền: nói thẳng, bình tĩnh, không đùa, không emoji (luật 4 của prompt).
+        short: [
+          'Với số dư **{balance}** thì tới {runOut} là cạn, trước ngày nhận trợ cấp {daysBefore} ngày.\n\nMấy ngày tới bạn nên bớt các khoản không cần thiết để cầm cự tới {payday}.',
         ],
-        upcoming: ['Lịch trả tiền tuần này mình phải hỏi máy chủ mới chắc được 🙏 Đang ở bản thử nên chưa xem được nha, chờ xíu xíu!'],
+        upcoming: ['7 ngày tới bạn có mấy khoản nè 📌\n{upcomingList}\n\nTổng cộng **{upcomingTotal}** nha.'],
         greeting: ['Hello hello 👋 Cần gì cứ hỏi mình nha!'],
         fallback: [
           'Hmm mình chưa hiểu lắm 😅 Bạn thử hỏi kiểu "tháng này tiêu bao nhiêu" hay "tuần này phải trả gì" xem!',
@@ -92,11 +94,12 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
       greeting: 'Chào Lan. Tôi có thể dự báo tiền tới kỳ lương, nhắc các khoản phải trả và tổng hợp chi tiêu giúp bạn. Bạn cần gì?',
       suggestions: SUGGESTIONS,
       replies: {
-        spending: ['Chi tiêu tháng này: **{spent}** (≈ {spentPct}% thu nhập).\n\n{topList}'],
-        enough: [
-          'Số dư: **{balance}**. Còn {days} ngày tới ngày lương.\n\nNgân sách an toàn: **~{perDay}/ngày**.',
+        spending: ['Chi tiêu tháng này: **{spent}**.\n\n{topList}'],
+        enough: ['Đủ nhé. Số dư hiện tại **{balance}**, tới ngày lương {payday} bạn còn dư **{leftover}**.'],
+        short: [
+          'Với số dư **{balance}** thì tới {runOut} là hết tiền, trước ngày lương {daysBefore} ngày.\n\nBạn nên giảm các khoản chi không cố định trong những ngày tới.',
         ],
-        upcoming: ['Lịch thanh toán tuần này cần dữ liệu từ máy chủ. Bản thử hiện chưa kết nối nên chưa xem được.'],
+        upcoming: ['Các khoản phải trả trong 7 ngày tới:\n{upcomingList}\n\nTổng: **{upcomingTotal}**.'],
         greeting: ['Chào bạn. Tôi có thể giúp gì?'],
         fallback: [
           'Đây là bản demo, câu trả lời đang được giả lập. Bạn thử các gợi ý bên dưới nhé.',
@@ -164,10 +167,13 @@ export const ACCOUNT_SEEDS: AccountSeed[] = [
           'Dạ, tháng này cô đã chi tổng cộng **{spent}** ạ.\n\nCon tóm tắt giúp cô như sau:\n{topList}\n\nCô cần con xem kỹ khoản nào thì cô cứ hỏi con nhé ạ.',
         ],
         enough: [
-          'Dạ, hiện tại cô còn **{balance}**, và còn {days} ngày nữa là tới ngày nhận lương hưu ạ.\n\nNhư vậy mỗi ngày cô có thể chi khoảng **{perDay}** mà vẫn yên tâm ạ.',
+          'Dạ, hiện tại cô còn **{balance}** ạ. Số tiền này đủ tới ngày nhận lương hưu {payday}, lúc đó cô vẫn còn dư **{leftover}** ạ.',
+        ],
+        short: [
+          'Dạ, với số dư **{balance}** thì tới ngày {runOut} là hết tiền, trước ngày nhận lương hưu {daysBefore} ngày ạ.\n\nCô nên bớt các khoản chưa cần thiết trong mấy ngày tới nhé ạ.',
         ],
         upcoming: [
-          'Dạ, để xem các khoản phải đóng tuần này con cần kết nối máy chủ ạ. Bản thử hiện chưa kết nối nên con chưa xem được, cô thông cảm cho con nhé.',
+          'Dạ, trong 7 ngày tới cô có các khoản phải đóng sau ạ:\n{upcomingList}\n\nTổng cộng **{upcomingTotal}** ạ. Cô cần con xem kỹ khoản nào thì cô cứ hỏi con nhé.',
         ],
         greeting: ['Dạ, con chào cô ạ. Cô cần con giúp gì ạ?'],
         fallback: [
