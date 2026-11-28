@@ -131,7 +131,7 @@ export default function App() {
   return (
     <PhoneFrame>
       <Header persona={persona} isTyping={isTyping} dataSource={dataSource} theme={theme} onToggleTheme={toggleTheme} onOpenPersonaPicker={() => setPickerOpen(true)} onNewChat={() => resetChat(personaId)} />
-      <SummaryCard key={persona.userId} persona={persona} summary={summary} loading={summaryLoading} />
+      <SummaryCard key={persona.userId} persona={persona} summary={summary} loading={summaryLoading} showForecast={dataSource !== 'api'} />
       <ChatWindow persona={persona} messages={messages} isTyping={isTyping} onAlertAction={handleAlertAction} />
       <div className="bg-surface">
         <SuggestionChips suggestions={persona.suggestions} disabled={isTyping} onPick={(s) => send(s)} />

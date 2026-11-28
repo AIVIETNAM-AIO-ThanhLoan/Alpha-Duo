@@ -72,5 +72,5 @@ class LlmReply:
 
 class LanguageModel(Protocol):
     async def converse(
-        self, system: str, turns: Sequence[Turn], tools: Sequence[ToolSpec]
+        self, system: Sequence[str], turns: Sequence[Turn], tools: Sequence[ToolSpec]
     ) -> LlmReply: ...

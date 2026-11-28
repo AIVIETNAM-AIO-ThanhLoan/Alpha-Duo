@@ -4,8 +4,9 @@
  */
 import { APP_CONFIG } from '../config';
 import { getAccount } from '../data/personas';
-import type { DataSource, MockIntent } from '../types';
-import { fillTemplate, getAccountStats } from '../utils/finance';
+import type { DataSource, MockIntent, MockReplyKey } from '../types';
+import { getSeedStats } from '../data/seed';
+import { fillReply } from '../utils/finance';
 import { ApiError, ApiUnavailableError, apiRequest, newRequestId } from './apiClient';
 
 export interface SendMessageInput {
@@ -60,9 +61,13 @@ async function callChatApi(input: SendMessageInput): Promise<ChatResult> {
 async function mockReply(message: string, userId: string): Promise<string> {
   await new Promise((resolve) => setTimeout(resolve, APP_CONFIG.mockDelayMs));
   const account = getAccount(userId);
-  const variants = account.replies[detectIntent(message)];
+  const stats = getSeedStats(userId);
+  const intent = detectIntent(message);
+  // Không có số chuẩn thì không trả lời bằng số, tránh hiện số khác thẻ tóm tắt.
+  const key: MockReplyKey = !stats ? 'fallback' : intent === 'enough' && stats.runOutDate ? 'short' : intent;
+  const variants = account.replies[key];
   const text = variants[Math.floor(Math.random() * variants.length)];
-  return fillTemplate(text, getAccountStats(account.profile, account.transactions), account.moneyUnit);
+  return stats ? fillReply(text, stats, account.moneyUnit) : text;
 }
 
 function normalize(text: string) {

@@ -13,7 +13,7 @@ from app.application.orchestrator import FALLBACK_REPLY, MAX_REPLY_CHARS, Answer
 from app.application.registry import discover
 from tests.fakes import ScriptedModel, seed_context
 
-SYSTEM = "system prompt"
+SYSTEM = ("rules block", "user block")
 
 
 def _text(text: str) -> LlmReply:

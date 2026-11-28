@@ -14,7 +14,7 @@ from app.application.ports import (
     FinanceReader,
     StoredMessage,
 )
-from app.application.prompt import render_system_prompt
+from app.application.prompt import PromptTemplate, render_system_prompt
 from app.application.tools import ToolContext
 
 HISTORY_LIMIT = 20
@@ -66,7 +66,7 @@ class ChatService:
     def __init__(
         self,
         orchestrator: Orchestrator,
-        template: str,
+        template: PromptTemplate,
         scope_for: Callable[[str], UserScope],
         clock: Clock,
         new_conversation_id: Callable[[], str],
@@ -95,7 +95,9 @@ class ChatService:
             history = await scope.conversations.recent(conversation_id, HISTORY_LIMIT)
         system = render_system_prompt(self._template, profile, serious)
         ctx = ToolContext(user_id, self._clock.today(), scope.finance)
-        answer = await self._orchestrator.answer(ctx, system, history_turns(history), message)
+        answer = await self._orchestrator.answer(
+            ctx, system.blocks, history_turns(history), message
+        )
         return answer.text
 
     async def reply(

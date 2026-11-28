@@ -24,7 +24,12 @@ from app.application.registry import discover
 MODEL_ID = "test.model-id-v1"
 REASONING = {"reasoningContent": {"reasoningText": {"text": "thinking", "signature": "sig"}}}
 TOOL_USE = {"toolUse": {"toolUseId": "tu-1", "name": "runway", "input": {}}}
-BASE = {"modelId": MODEL_ID, "system": [{"text": "SYS"}], "inferenceConfig": {"maxTokens": 800}}
+SYSTEM = ("RULES", "USER")
+BASE = {
+    "modelId": MODEL_ID,
+    "system": [{"text": "RULES"}, {"text": "USER"}],
+    "inferenceConfig": {"maxTokens": 800},
+}
 
 
 def _response(content: list[dict[str, object]], stop: str) -> dict[str, object]:
@@ -59,7 +64,7 @@ def _specs() -> list[ToolSpec]:
 
 
 def _run(model: BedrockConverseModel, turns: list[Turn], tools: list[ToolSpec]) -> LlmReply:
-    return asyncio.run(model.converse("SYS", turns, tools))
+    return asyncio.run(model.converse(SYSTEM, turns, tools))
 
 
 def test_text_reply_with_real_tool_schemas(stub: tuple[BedrockConverseModel, Stubber]) -> None:
