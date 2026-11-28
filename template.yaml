@@ -40,7 +40,9 @@ Parameters:
 Globals:
   Function:
     Runtime: python3.12
-    Architectures: [arm64]
+    # x86_64 because the deploy machine (AWS CloudShell) is x86_64: building arm64 there
+    # would need CPU emulation inside Docker.
+    Architectures: [x86_64]
     MemorySize: 512
     # HTTP API stops waiting at 30 s, so the function must finish first.
     Timeout: 29

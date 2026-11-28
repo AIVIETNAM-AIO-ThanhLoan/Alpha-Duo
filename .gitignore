@@ -13,5 +13,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# AWS SAM build output
+# AWS SAM build output and local deploy settings (samconfig.toml has the account ID)
 .aws-sam/
+samconfig.toml
