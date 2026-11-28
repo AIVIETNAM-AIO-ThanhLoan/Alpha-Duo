@@ -15,6 +15,7 @@ from app.application.ports import (
     StoredMessage,
 )
 from app.application.prompt import PromptTemplate, render_system_prompt
+from app.application.reply_filter import tidy_reply
 from app.application.tools import ToolContext
 
 HISTORY_LIMIT = 20
@@ -114,7 +115,7 @@ class ChatService:
         answer = await self._orchestrator.answer(
             ctx, system.blocks, history_turns(history), message
         )
-        return answer.text
+        return tidy_reply(answer.text, serious)
 
     async def reply(
         self, user_id: str, conversation_id: str | None, message: str, serious: bool
