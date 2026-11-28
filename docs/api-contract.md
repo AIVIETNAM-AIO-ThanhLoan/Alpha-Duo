@@ -99,6 +99,38 @@ Mọi số liệu do code backend tính (cùng nguồn với tool `runway`), đ�
 | `daysToPayday` | int | Số ngày từ hôm nay tới `nextPayday` |
 | `asOf` | datetime | Thời điểm tính |
 
+## 3b. `GET /users/{userId}/reminders`: thẻ nhắc khi mở app (chỉ đọc)
+
+Dùng cùng hàm với tool `recurring_expenses`, để thẻ nhắc và câu trả lời của AI luôn khớp nhau.
+
+**Trả về `200`**
+
+```json
+{
+  "userId": "minh",
+  "asOf": "2026-11-25T09:30:00+07:00",
+  "overdue": [
+    { "recurId": "wifi", "name": "Wifi chia phòng", "dueDate": "2026-11-10", "amount": 100000 }
+  ],
+  "upcoming": [
+    { "recurId": "fuel", "name": "Xăng xe", "dueDate": "2026-11-30", "amount": 100000 }
+  ],
+  "upcomingTotal": 100000
+}
+```
+
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `overdue` | list | Lời nhắc chưa trả (`REMIND` có `status = pending`) với `dueDate` trước hôm nay, cũ nhất trước |
+| `upcoming` | list | Khoản cố định (`RECUR`) đến hạn từ ngày mai tới hết 7 ngày, theo ngày |
+| `recurId`, `name`, `dueDate`, `amount` | string, string, date, int | Mỗi phần tử của `overdue` và `upcoming` có cùng dạng này. `amount` tính bằng đồng |
+| `upcomingTotal` | int | Tổng `amount` của `upcoming` (đồng); giao diện không phải tự cộng |
+| `asOf` | datetime | Thời điểm tính |
+
+**Lỗi:** `404 USER_NOT_FOUND` như mục 4.
+
+> Chưa có thao tác "đã trả" hay "hoãn". Endpoint này chỉ đọc; đánh dấu lời nhắc cần một tool mức `write`, để sau.
+
 ## 4. Lỗi
 
 Mọi lỗi trả cùng một dạng. `message` viết bằng tiếng Việt, hiển thị thẳng cho người dùng được, và **không lộ chi tiết kỹ thuật**.
@@ -115,6 +147,18 @@ Mọi lỗi trả cùng một dạng. `message` viết bằng tiếng Việt, hi
 | 429 | `RATE_LIMITED` | Vượt giới hạn tần suất. Có header `Retry-After` (giây) |
 | 500 | `INTERNAL` | Lỗi khác, kể cả lỗi khi gọi Bedrock |
 
+**Giới hạn tần suất của `POST /chat` (`429 RATE_LIMITED`)**
+- Mỗi người tối đa **10 tin mỗi phút** theo đồng hồ (09:30:00–09:30:59 là một phút) và **200 tin mỗi ngày** theo giờ Việt Nam (về 0 lúc 0h).
+- Câu thông báo khác nhau cho từng trần:
+  - Trần phút: "Bạn nhắn hơi nhanh, đợi chút rồi thử lại nhé." `Retry-After` là số giây tới đầu phút kế tiếp.
+  - Trần ngày: "Hôm nay bạn đã nhắn đủ 200 tin rồi, mai mình trò chuyện tiếp nhé." `Retry-After` là số giây tới 0h hôm sau.
+- Chỉ tính tin được xử lý thật. Gửi lại một `requestId` đã có kết quả không bị tính. Tin bị từ chối vì quá tần suất có thể gửi lại sau với cùng `requestId`.
+
+**Gửi lại cùng `requestId`**
+- Lần đầu đã xong: trả **đúng kết quả cũ**, không xử lý lần hai (mục 2).
+- Lần đầu **còn đang xử lý**: backend chờ lần đầu xong rồi trả **cùng kết quả**, trong giới hạn thời gian chờ ở mục 1. Quá thời gian đó thì trả `500 INTERNAL`.
+- Lần đầu bị lỗi: gửi lại cùng `requestId` thì được xử lý lại.
+
 ## 5. Giao diện xử lý thế nào
 
 | Tình huống | Giao diện làm gì |
@@ -127,4 +171,4 @@ Mọi lỗi trả cùng một dạng. `message` viết bằng tiếng Việt, hi
 ## 6. Việc để sau (chưa thuộc hợp đồng này)
 
 - Đăng nhập thật (ví dụ Cognito) thay cho `userId` gửi từ giao diện.
-- Thẻ nhắc thanh toán khi mở app (`reminders`): dự kiến `GET /users/{userId}/reminders`.
+- Đánh dấu lời nhắc "đã trả" hoặc "hoãn" (thẻ nhắc chỉ đọc đã có ở mục 3b).
