@@ -1,5 +1,5 @@
-import { useId } from 'react';
-import { describeForecast, shortDate, type BalanceForecast } from '../utils/forecast';
+import { useState } from 'react';
+import { describeForecast, shortDate, type BalanceForecast, type ForecastPoint } from '../utils/forecast';
 import { formatVND } from '../utils/format';
 
 interface Props {
@@ -9,85 +9,201 @@ interface Props {
 }
 
 const W = 320;
-const H = 120;
-const PAD = { left: 4, right: 4, top: 18, bottom: 16 };
+const H = 140;
+const PAD = { left: 2, right: 2, top: 20, bottom: 30 };
+const GAP = 2;
+const RADIUS = 3;
 
+// Đã kiểm bằng validate_palette (dataviz): cặp màu phân biệt được cả với người mù màu, trên nền sáng và tối.
+const POSITIVE = 'fill-brand-accent dark:fill-[#D94C97]';
+const NEGATIVE = 'fill-warn-600 dark:fill-warn-500';
 
-/** Số dư dự báo từng ngày tới ngày lương; phần dưới 0 tô màu cảnh báo, đánh dấu ngày hết tiền. */
+/** Cột từ đường 0 tới số dư, chỉ bo góc ở đầu cột (phía giá trị). */
+function barPath(x: number, w: number, zeroY: number, endY: number): string {
+  const r = Math.min(RADIUS, w / 2, Math.abs(endY - zeroY));
+  const s = endY <= zeroY ? 1 : -1;
+  return `M${x},${zeroY} V${endY + s * r} Q${x},${endY} ${x + r},${endY} H${x + w - r} Q${x + w},${endY} ${x + w},${endY + s * r} V${zeroY} Z`;
+}
+
+const signedVND = (n: number) => (n < 0 ? `−${formatVND(-n)}` : formatVND(n));
+
+function dayLabel(p: ForecastPoint, index: number): string {
+  const due = p.dueItems.map((d) => `${d.name} ${formatVND(d.amount)}`).join(', ');
+  const head = index === 0 ? `Hôm nay ${shortDate(p.date)}` : `Cuối ngày ${shortDate(p.date)}`;
+  return `${head}: số dư ${signedVND(p.balance)}${due ? `. Trả ${due}` : ''}`;
+}
+
+/**
+ * Số dư dự báo cuối mỗi ngày tới ngày lương, mỗi ngày một cột.
+ * Cột trên đường 0 là còn tiền, dưới đường 0 là đã âm; chấm dưới cột là ngày trả khoản cố định.
+ * Chạm hoặc rê chuột vào cột để xem số của ngày đó.
+ */
 export default function BalanceForecastChart({ forecast, asOf }: Props) {
-  const id = useId();
   const { points, runOutDate } = forecast;
-  const payday = points[points.length - 1].date;
+  const [active, setActive] = useState<number | null>(null);
+
   const values = points.map((p) => p.balance);
-  const yMax = Math.max(...values, 1) * 1.1;
-  const yMin = Math.min(...values, 0) * 1.15;
-  const x = (i: number) => PAD.left + (i * (W - PAD.left - PAD.right)) / Math.max(points.length - 1, 1);
-  const y = (v: number) => PAD.top + ((yMax - v) / (yMax - yMin)) * (H - PAD.top - PAD.bottom);
+  const yMax = Math.max(...values, 0);
+  const yMin = Math.min(...values, 0);
+  const span = yMax - yMin || 1;
+  const y = (v: number) => PAD.top + ((yMax - v) / span) * (H - PAD.top - PAD.bottom);
   const zeroY = y(0);
+  const slot = (W - PAD.left - PAD.right) / points.length;
+  const barW = Math.max(slot - GAP, 2);
+  const slotX = (i: number) => PAD.left + i * slot;
+  const center = (i: number) => slotX(i) + slot / 2;
 
-  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.balance).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(points.length - 1).toFixed(1)},${zeroY.toFixed(1)} L${x(0).toFixed(1)},${zeroY.toFixed(1)} Z`;
+  const first = points[0];
+  const lastIndex = points.length - 1;
+  const last = points[lastIndex];
   const runOutIndex = runOutDate ? points.findIndex((p) => p.date === runOutDate) : -1;
-  const runOutX = runOutIndex >= 0 ? x(runOutIndex) : 0;
-
   const summary = describeForecast(forecast).text;
+  // Nhãn dưới trục chỉ ở hôm nay, ngày hết tiền và ngày lương
+  const axisLabels = [0, runOutIndex, lastIndex].filter((i, k, all) => i >= 0 && all.indexOf(i) === k);
+  const axisText = (i: number) => (i === 0 ? 'Hôm nay' : i === lastIndex ? `Lương ${shortDate(last.date)}` : shortDate(points[i].date));
 
   return (
-    <figure className="rounded-xl bg-surface px-2 pb-1.5 pt-2">
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={summary}>
-        <defs>
-          <clipPath id={`${id}-above`}>
-            <rect x="0" y="0" width={W} height={zeroY} />
-          </clipPath>
-          <clipPath id={`${id}-below`}>
-            <rect x="0" y={zeroY} width={W} height={H - zeroY} />
-          </clipPath>
-        </defs>
+    <figure className="rounded-xl bg-surface px-2.5 pb-2 pt-2.5">
+      <div className="mb-2 grid grid-cols-2 gap-2 px-0.5">
+        <Headline label={`Hôm nay ${shortDate(first.date)}`} value={formatVND(first.balance)} />
+        <Headline
+          label={`Ngày lương ${shortDate(last.date)}`}
+          value={last.balance < 0 ? `Thiếu ${formatVND(-last.balance)}` : `Dư ${formatVND(last.balance)}`}
+          danger={last.balance < 0}
+        />
+      </div>
 
-        <path d={area} className="fill-brand-accent opacity-15" clipPath={`url(#${id}-above)`} />
-        <path d={area} className="fill-warn-500 opacity-25" clipPath={`url(#${id}-below)`} />
-        {yMin < 0 && (
-          <line x1={PAD.left} x2={W - PAD.right} y1={zeroY} y2={zeroY} className="stroke-ink-subtle" strokeDasharray="3 3" />
-        )}
-        <path d={line} fill="none" strokeWidth="2" strokeLinejoin="round" className="stroke-brand-accent" clipPath={`url(#${id}-above)`} />
-        <path d={line} fill="none" strokeWidth="2" strokeLinejoin="round" className="stroke-warn-600" clipPath={`url(#${id}-below)`} />
+      <div className="relative">
+        {active !== null && <Tooltip point={points[active]} isToday={active === 0} leftPct={(center(active) / W) * 100} />}
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="block h-auto w-full touch-pan-y"
+          role="img"
+          aria-label={summary}
+          onPointerLeave={() => setActive(null)}
+        >
+          {points.map((p, i) => (
+            <path
+              key={p.date}
+              d={barPath(slotX(i) + GAP / 2, barW, zeroY, y(p.balance))}
+              className={`${p.balance < 0 ? NEGATIVE : POSITIVE} transition-opacity ${active !== null && active !== i ? 'opacity-40' : ''}`}
+            />
+          ))}
 
-        {points.map((p, i) =>
-          p.dueItems.length ? (
-            <circle key={p.date} cx={x(i)} cy={y(p.balance)} r="2.5" className="fill-card stroke-brand-accent" strokeWidth="1.5">
-              <title>{`${shortDate(p.date)}: ${p.dueItems.map((d) => `${d.name} ${formatVND(d.amount)}`).join(', ')}`}</title>
-            </circle>
-          ) : null,
-        )}
+          <line x1={PAD.left} x2={W - PAD.right} y1={zeroY} y2={zeroY} className="stroke-ink-subtle" strokeWidth="1" />
 
-        <line x1={x(points.length - 1)} x2={x(points.length - 1)} y1={PAD.top - 4} y2={H - PAD.bottom} className="stroke-ink-subtle" strokeDasharray="2 3" />
-
-        {runOutIndex >= 0 && (
-          <g>
-            <line x1={runOutX} x2={runOutX} y1={PAD.top - 4} y2={zeroY} className="stroke-warn-600" strokeDasharray="2 2" />
-            <circle cx={runOutX} cy={y(points[runOutIndex].balance)} r="3.5" className="fill-warn-600 stroke-card" strokeWidth="1.5" />
+          {runOutIndex >= 0 && (
             <text
-              x={runOutX + (runOutX > W * 0.6 ? -4 : 4)}
-              y={10}
-              textAnchor={runOutX > W * 0.6 ? 'end' : 'start'}
-              className="fill-warn-600 text-[10px] font-semibold"
+              x={Math.min(Math.max(center(runOutIndex), 40), W - 40)}
+              y={11}
+              textAnchor="middle"
+              className="fill-warn-600 text-[10px] font-semibold dark:fill-orange-300"
             >
-              Hết tiền {shortDate(runOutDate!)}
+              ▼ Hết tiền {shortDate(runOutDate!)}
             </text>
-          </g>
-        )}
+          )}
 
-        <text x={PAD.left} y={H - 3} className="fill-ink-subtle text-[9px]">
-          {shortDate(points[0].date)}
-        </text>
-        <text x={W - PAD.right} y={H - 3} textAnchor="end" className="fill-ink-muted text-[9px] font-medium">
-          Lương {shortDate(payday)}
-        </text>
-      </svg>
-      <figcaption className="mt-1 flex items-baseline justify-between gap-2 px-0.5">
+          {points.map((p, i) =>
+            p.dueItems.length ? <circle key={p.date} cx={center(i)} cy={H - 20} r="2.5" className="fill-ink-muted" /> : null,
+          )}
+
+          {axisLabels.map((i) => (
+            <text
+              key={i}
+              x={i === 0 ? PAD.left : i === lastIndex ? W - PAD.right : center(i)}
+              y={H - 4}
+              textAnchor={i === 0 ? 'start' : i === lastIndex ? 'end' : 'middle'}
+              className={`text-[9px] ${i === runOutIndex ? 'fill-warn-600 font-semibold dark:fill-orange-300' : 'fill-ink-subtle'}`}
+            >
+              {axisText(i)}
+            </text>
+          ))}
+
+          {/* Vùng chạm phủ cả cột lẫn khoảng trống, rộng hơn cột để dễ chạm trên điện thoại */}
+          {points.map((p, i) => (
+            <rect
+              key={p.date}
+              x={slotX(i)}
+              y={0}
+              width={slot}
+              height={H}
+              fill="transparent"
+              tabIndex={0}
+              role="button"
+              aria-label={dayLabel(p, i)}
+              className="cursor-pointer outline-none"
+              onPointerEnter={() => setActive(i)}
+              onClick={() => setActive(i)}
+              onFocus={() => setActive(i)}
+              onBlur={() => setActive(null)}
+            />
+          ))}
+        </svg>
+      </div>
+
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 text-[10px] text-ink-muted">
+        <Key className={POSITIVE} label="Còn tiền" />
+        <Key className={NEGATIVE} label="Âm tiền" />
+        <span className="flex items-center gap-1">
+          <svg width="8" height="8" aria-hidden>
+            <circle cx="4" cy="4" r="2.5" className="fill-ink-muted" />
+          </svg>
+          Ngày trả khoản cố định
+        </span>
+      </div>
+
+      <figcaption className="mt-1.5 flex items-baseline justify-between gap-2 px-0.5">
         <span className={`text-[12px] font-semibold ${runOutDate ? 'text-warn-600 dark:text-orange-300' : 'text-ink'}`}>{summary}</span>
         <span className="shrink-0 text-[10px] text-ink-subtle">Dữ liệu mẫu tới {shortDate(asOf)}</span>
       </figcaption>
+
+      <table className="sr-only">
+        <caption>Số dư dự báo từng ngày</caption>
+        <tbody>
+          {points.map((p, i) => (
+            <tr key={p.date}>
+              <td>{dayLabel(p, i)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </figure>
+  );
+}
+
+function Headline({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] text-ink-muted">{label}</p>
+      <p className={`truncate text-[15px] font-bold ${danger ? 'text-warn-600 dark:text-orange-300' : 'text-ink'}`}>{value}</p>
+    </div>
+  );
+}
+
+function Key({ className, label }: { className: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1">
+      <svg width="8" height="8" aria-hidden>
+        <rect width="8" height="8" rx="2" className={className} />
+      </svg>
+      {label}
+    </span>
+  );
+}
+
+function Tooltip({ point, isToday, leftPct }: { point: ForecastPoint; isToday: boolean; leftPct: number }) {
+  return (
+    <div
+      className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-card px-2.5 py-1.5 text-[11px] shadow-lg ring-1 ring-line"
+      style={{ left: `${Math.min(Math.max(leftPct, 22), 78)}%` }}
+    >
+      <p className={`text-[13px] font-bold ${point.balance < 0 ? 'text-warn-600 dark:text-orange-300' : 'text-ink'}`}>{signedVND(point.balance)}</p>
+      <p className="text-ink-muted">{isToday ? `Hôm nay ${shortDate(point.date)}` : `Cuối ngày ${shortDate(point.date)}`}</p>
+      {point.dueItems.map((d) => (
+        <p key={d.name} className="text-ink-muted">
+          Trả {d.name} {formatVND(d.amount)}
+        </p>
+      ))}
+    </div>
   );
 }
