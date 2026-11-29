@@ -150,4 +150,14 @@ src/
 3. **Thẻ cảnh báo:** hiện chỉ hiển thị khi gõ "thử cảnh báo" (xem `DEMO_ALERT` và hàm `send` trong `src/App.tsx`). Sau này dữ liệu cảnh báo sẽ lấy từ bản ghi `RiskAlert` (xem `src/types/models.ts`). Lúc đó cần mở rộng kiểu trả về của `sendMessage`, hoặc thêm một hàm riêng.
 4. **Lưu trữ:** lịch sử hiển thị và `conversationId` lưu trong `localStorage` theo từng tài khoản (`src/utils/storage.ts`). Lịch sử thật do backend lưu trong DynamoDB.
 
+## Hướng phát triển
+
+Những phần đã thiết kế nhưng chưa làm trong 10 ngày thi, xếp theo thứ tự nên làm:
+
+1. **Tool `profile` (học thói quen).** Hiện giọng nói và thói quen chi tiêu lấy từ hồ sơ có sẵn (`writingStyle`, `spendingHabits`). Tool này sẽ tự cập nhật hồ sơ từ giao dịch và cách người dùng nhắn, ví dụ nhận ra người dùng hay viết tắt hay thường đi chợ cuối tuần.
+2. **Nhập khoản thu và tự tính lại dự báo.** Người dùng thêm một khoản thu (thưởng, tiền gia đình gửi) bằng nút **+**. Số dư, ngày hết tiền và biểu đồ tính lại ngay. Câu trả lời của trợ lý cũng phải đổi theo, nên khoản thu phải lưu ở backend và tool `runway` phải cộng nó vào. Chỉ tính lại ở giao diện sẽ làm màn hình và trợ lý nói hai con số khác nhau.
+3. **Đánh dấu "Đã trả" lưu ở backend.** Hiện nút này chỉ ẩn khoản đó trên máy trong phiên đang dùng.
+4. **Nhắc chủ động.** Gửi thông báo trước hạn thanh toán bằng Amazon EventBridge, thay vì chỉ hiện thẻ khi mở app.
+5. **Cảnh báo giao dịch bất thường.** Tool phát hiện khoản chi lớn hoặc lạ so với thói quen, hiện bằng thẻ cảnh báo đã có sẵn (`AlertCard`).
+
 > Lưu ý: giao diện không dùng logo, tên hay hình ảnh của bất kỳ thương hiệu thật nào. Dữ liệu tài khoản đều là dữ liệu giả.
