@@ -10,15 +10,13 @@ import SuggestionChips from './components/SuggestionChips';
 import SummaryCard from './components/SummaryCard';
 import { APP_CONFIG } from './config';
 import { DEFAULT_ACCOUNT_ID, getAccount } from './data/personas';
+import { useReminders } from './hooks/useReminders';
+import { useSummary } from './hooks/useSummary';
 import { useTheme } from './hooks/useTheme';
 import { ApiError } from './services/apiClient';
 import { sendMessage } from './services/chatService';
-import { createReminder, deleteReminder, fetchReminders, updateReminder, type NewReminder } from './services/reminderService';
-import { fetchSummary } from './services/summaryService';
-import type { AccountSummary, AlertAction, AlertData, ChatMessage, DataSource } from './types';
+import type { AlertAction, AlertData, ChatMessage, DataSource } from './types';
 import { uid } from './utils/format';
-import type { SeedPayment } from './data/seed';
-import { pickReminders, type ReminderView } from './utils/reminders';
 import {
   clearHistory,
   loadConversationId,
@@ -50,16 +48,9 @@ export default function App() {
   });
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadHistory(personaId));
   const [conversationId, setConversationId] = useState<string | null>(() => loadConversationId(personaId));
-  const [summary, setSummary] = useState<AccountSummary | null>(null);
-  const [summaryLoading, setSummaryLoading] = useState(true);
   const [dataSource, setDataSource] = useState<DataSource | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [reminders, setReminders] = useState<{ asOf: string; items: ReminderView[]; source: DataSource } | null>(null);
-  /** Bảng thêm/sửa lời nhắc: null là đóng, 'new' là thêm mới, còn lại là khoản đang sửa */
-  const [sheet, setSheet] = useState<'new' | ReminderView | null>(null);
-  /** "Đã trả" chỉ ẩn trên máy trong phiên này: backend chưa có chức năng ghi trạng thái nhắc. */
-  const [paidReminders, setPaidReminders] = useState<ReadonlySet<string>>(new Set());
   const { theme, toggle: toggleTheme } = useTheme();
   /** Mỗi lần reset/đổi tài khoản tăng lên để bỏ qua câu trả lời đến muộn. */
   const sessionRef = useRef(0);
@@ -70,37 +61,10 @@ export default function App() {
   useEffect(() => savePersonaId(personaId), [personaId]);
   useEffect(() => saveConversationId(personaId, conversationId), [personaId, conversationId]);
 
-  // Thẻ tóm tắt: tải lại khi đổi tài khoản hoặc bắt đầu cuộc trò chuyện mới
+  // Thẻ tóm tắt tải lại khi đổi tài khoản hoặc bắt đầu cuộc trò chuyện mới
   const [summaryVersion, setSummaryVersion] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    setSummary(null);
-    setSummaryLoading(true);
-    fetchSummary(personaId)
-      .then((r) => {
-        if (cancelled) return;
-        setSummary(r.summary);
-        setDataSource(r.source);
-      })
-      .catch(() => undefined)
-      .finally(() => !cancelled && setSummaryLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [personaId, summaryVersion]);
-
-  // Thẻ nhắc: tải khi mở app hoặc đổi tài khoản
-  useEffect(() => {
-    let cancelled = false;
-    setReminders(null);
-    setPaidReminders(new Set());
-    fetchReminders(personaId)
-      .then((r) => !cancelled && setReminders({ asOf: r.asOf, items: pickReminders(r.items, r.asOf), source: r.source }))
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [personaId]);
+  const { summary, loading: summaryLoading } = useSummary(personaId, summaryVersion, setDataSource);
+  const reminders = useReminders(personaId);
 
   const send = useCallback(
     async (text: string) => {
@@ -146,39 +110,6 @@ export default function App() {
     setPersonaId(id);
   };
 
-  const editing = sheet && sheet !== 'new' ? sheet : null;
-
-  /** Thay khoản `replaceKey` (nếu có) bằng `item`; khoản vừa thêm/sửa hiện cả khi hạn xa hơn 7 ngày. */
-  const putReminder = (replaceKey: string | null, item: SeedPayment, localOnly: boolean) =>
-    setReminders((r) => {
-      if (!r) return r;
-      const [view] = pickReminders([item], r.asOf, Infinity);
-      const rest = r.items.filter((x) => x.key !== replaceKey);
-      return { ...r, items: [...rest, { ...view, localOnly }].sort((a, b) => a.daysLeft - b.daysLeft) };
-    });
-
-  const saveReminder = useCallback(
-    async (input: NewReminder, requestId: string) => {
-      const { name, amount, dueDate } = input;
-      const { item, source } = editing
-        ? await updateReminder(personaId, editing.recurId, { name, amount, dueDate }, requestId)
-        : await createReminder(personaId, input, requestId);
-      putReminder(editing?.key ?? null, item, source !== 'api');
-      setSheet(null);
-    },
-    [personaId, editing],
-  );
-
-  const removeReminder = useCallback(
-    async (requestId: string) => {
-      if (!editing) return;
-      await deleteReminder(personaId, editing.recurId, requestId);
-      setReminders((r) => r && { ...r, items: r.items.filter((x) => x.key !== editing.key) });
-      setSheet(null);
-    },
-    [personaId, editing],
-  );
-
   const handleAlertAction = (messageId: string, action: AlertAction) => {
     setMessages((m) => m.map((msg) => (msg.id === messageId ? { ...msg, resolved: true } : msg)));
     if (action.reply) send(action.reply);
@@ -195,13 +126,13 @@ export default function App() {
         onAlertAction={handleAlertAction}
         reminderCard={
           // Đang nối API thật mà nhắc vẫn là dữ liệu mẫu thì không hiện, tránh trộn số.
-          reminders && (reminders.source === 'api' || dataSource !== 'api') ? (
+          reminders.data && (reminders.data.source === 'api' || dataSource !== 'api') ? (
             <ReminderCard
               persona={persona}
-              reminders={reminders.items}
-              paid={paidReminders}
-              onPaid={(key) => setPaidReminders((s) => new Set(s).add(key))}
-              onEdit={setSheet}
+              reminders={reminders.data.items}
+              paid={reminders.paid}
+              onPaid={reminders.markPaid}
+              onEdit={reminders.openEdit}
             />
           ) : null
         }
@@ -209,15 +140,15 @@ export default function App() {
       <div className="bg-surface">
         <SuggestionChips suggestions={persona.suggestions} disabled={isTyping} onPick={(s) => send(s)} />
       </div>
-      <ChatInput disabled={isTyping} onSend={send} onAddReminder={reminders ? () => setSheet('new') : undefined} />
-      {reminders && (
+      <ChatInput disabled={isTyping} onSend={send} onAddReminder={reminders.data ? reminders.openNew : undefined} />
+      {reminders.data && (
         <ReminderSheet
-          open={sheet !== null}
-          today={reminders.asOf}
-          editing={editing}
-          onSave={saveReminder}
-          onDelete={removeReminder}
-          onClose={() => setSheet(null)}
+          open={reminders.sheetOpen}
+          today={reminders.data.asOf}
+          editing={reminders.editing}
+          onSave={reminders.save}
+          onDelete={reminders.remove}
+          onClose={reminders.closeSheet}
         />
       )}
       <PersonaPicker open={pickerOpen} currentId={personaId} onSelect={handleSelectPersona} onClose={() => setPickerOpen(false)} />
