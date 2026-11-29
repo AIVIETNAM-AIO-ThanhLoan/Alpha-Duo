@@ -13,6 +13,10 @@ class ConversationNotFoundError(LookupError):
     """The conversation id does not exist for this user (404 CONVERSATION_NOT_FOUND)."""
 
 
+class ReminderNotFoundError(LookupError):
+    """This user has no active reminder with that id (404 REMINDER_NOT_FOUND)."""
+
+
 @dataclass(frozen=True, slots=True)
 class StoredMessage:
     role: Literal["user", "assistant"]
@@ -27,6 +31,7 @@ class LedgerEntry:
     status: Literal["pending", "done", "failed"]
     reply: str | None = None
     conversation_id: str | None = None
+    result: str | None = None  # serialized result of a write that is not a chat turn
 
 
 class RequestLedger(Protocol):
@@ -43,7 +48,28 @@ class RequestLedger(Protocol):
 
     async def finish(self, request_id: str, reply: str, conversation_id: str) -> None: ...
 
+    async def finish_with(self, request_id: str, result: str) -> None: ...
+
     async def fail(self, request_id: str) -> None: ...
+
+
+class RecurringWriter(Protocol):
+    """Writes to one user's RECUR records. For the API only, never handed to a tool.
+
+    update and deactivate raise ReminderNotFoundError when there is no active record.
+    """
+
+    async def create(self, expense: RecurringExpense) -> None:
+        """Never overwrites an existing record."""
+        ...
+
+    async def update(self, before: RecurringExpense, after: RecurringExpense) -> None:
+        """Writes only what changed, so concurrent edits of other fields survive."""
+        ...
+
+    async def deactivate(
+        self, recur_id: str, request_id: str, expires_at: datetime | None
+    ) -> None: ...
 
 
 class RateCounter(Protocol):

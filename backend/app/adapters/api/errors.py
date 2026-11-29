@@ -14,7 +14,13 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from app.application.chat import ChatTimeoutError
 from app.application.limits import PER_DAY, RateLimitedError
 from app.application.llm import LanguageModelError
-from app.application.ports import ConversationNotFoundError, ProfileNotFoundError
+from app.application.ports import (
+    ConversationNotFoundError,
+    ProfileNotFoundError,
+    ReminderNotFoundError,
+)
+from app.application.reminder_writes import ReminderLimitError
+from app.domain.recurring import MAX_ACTIVE, InvalidDueDateError
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +29,8 @@ class ErrorCode(StrEnum):
     VALIDATION_ERROR = "VALIDATION_ERROR"
     USER_NOT_FOUND = "USER_NOT_FOUND"
     CONVERSATION_NOT_FOUND = "CONVERSATION_NOT_FOUND"
+    REMINDER_NOT_FOUND = "REMINDER_NOT_FOUND"
+    REMINDER_LIMIT_REACHED = "REMINDER_LIMIT_REACHED"
     RATE_LIMITED = "RATE_LIMITED"
     INTERNAL = "INTERNAL"
 
@@ -31,6 +39,8 @@ _STATUS = {
     ErrorCode.VALIDATION_ERROR: 400,
     ErrorCode.USER_NOT_FOUND: 404,
     ErrorCode.CONVERSATION_NOT_FOUND: 404,
+    ErrorCode.REMINDER_NOT_FOUND: 404,
+    ErrorCode.REMINDER_LIMIT_REACHED: 409,
     ErrorCode.RATE_LIMITED: 429,
     ErrorCode.INTERNAL: 500,
 }
@@ -38,6 +48,15 @@ RATE_MESSAGES = {
     "minute": "Bạn nhắn hơi nhanh, đợi chút rồi thử lại nhé.",
     "day": f"Hôm nay bạn đã nhắn đủ {PER_DAY} tin rồi, mai mình trò chuyện tiếp nhé.",
 }
+REMINDER_RATE_MESSAGES = {
+    "minute": "Bạn thao tác hơi nhanh, đợi chút rồi thử lại nhé.",
+    "day": "Hôm nay bạn đã sửa lời nhắc nhiều lần rồi, mai mình làm tiếp nhé.",
+}
+INVALID_REMINDER = (
+    "Lời nhắc chưa hợp lệ. Bạn kiểm tra lại tên (1 đến 60 ký tự), số tiền "
+    "(tối đa 1.000.000.000đ) và ngày đến hạn giúp mình nhé."
+)
+INVALID_DUE_DATE = "Ngày đến hạn phải từ hôm nay và trong vòng 5 năm tới bạn nhé."
 MESSAGES = {
     ErrorCode.VALIDATION_ERROR: (
         "Tin nhắn chưa hợp lệ. Bạn gõ từ 1 đến 1000 ký tự rồi gửi lại giúp mình nhé."
@@ -45,6 +64,10 @@ MESSAGES = {
     ErrorCode.USER_NOT_FOUND: "Không tìm thấy tài khoản này. Bạn chọn lại tài khoản mẫu nhé.",
     ErrorCode.CONVERSATION_NOT_FOUND: (
         "Cuộc trò chuyện này không còn nữa, mình bắt đầu cuộc mới nhé."
+    ),
+    ErrorCode.REMINDER_NOT_FOUND: "Không tìm thấy lời nhắc này, có thể nó đã được xoá rồi.",
+    ErrorCode.REMINDER_LIMIT_REACHED: (
+        f"Bạn đã có {MAX_ACTIVE} lời nhắc rồi, xoá bớt một khoản rồi thêm lại nhé."
     ),
     ErrorCode.RATE_LIMITED: RATE_MESSAGES["minute"],
     ErrorCode.INTERNAL: "Trợ lý đang gặp trục trặc, bạn thử lại sau ít phút nhé.",
@@ -65,15 +88,29 @@ async def _rate_limited(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, RateLimitedError):
         raise exc
     logger.info("rate_limited window=%s retry_after=%d", exc.window, exc.retry_after)
+    messages = RATE_MESSAGES if exc.scope == "chat" else REMINDER_RATE_MESSAGES
     return error_response(
         ErrorCode.RATE_LIMITED,
-        RATE_MESSAGES[exc.window],
+        messages[exc.window],
         {"Retry-After": str(exc.retry_after)},
     )
 
 
 async def _validation(request: Request, exc: Exception) -> JSONResponse:
-    return error_response(ErrorCode.VALIDATION_ERROR)
+    about_reminder = "/reminders" in request.url.path
+    return error_response(ErrorCode.VALIDATION_ERROR, INVALID_REMINDER if about_reminder else None)
+
+
+async def _due_date(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(ErrorCode.VALIDATION_ERROR, INVALID_DUE_DATE)
+
+
+async def _reminder_not_found(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(ErrorCode.REMINDER_NOT_FOUND)
+
+
+async def _reminder_limit(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(ErrorCode.REMINDER_LIMIT_REACHED)
 
 
 async def _user_not_found(request: Request, exc: Exception) -> JSONResponse:
@@ -109,6 +146,9 @@ def install_error_handling(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation)
     app.add_exception_handler(ProfileNotFoundError, _user_not_found)
     app.add_exception_handler(ConversationNotFoundError, _conversation_not_found)
+    app.add_exception_handler(InvalidDueDateError, _due_date)
+    app.add_exception_handler(ReminderNotFoundError, _reminder_not_found)
+    app.add_exception_handler(ReminderLimitError, _reminder_limit)
     app.add_exception_handler(RateLimitedError, _rate_limited)
     app.add_exception_handler(ChatTimeoutError, _known_failure)
     app.add_exception_handler(LanguageModelError, _known_failure)

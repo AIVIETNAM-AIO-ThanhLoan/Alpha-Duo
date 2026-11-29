@@ -10,13 +10,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 
 from app import modules as tool_modules
-from app.adapters.api import chat, health, reminders, summary
+from app.adapters.api import chat, health, reminder_writes, reminders, summary
 from app.adapters.api.errors import install_error_handling
 from app.adapters.bedrock.converse import BedrockConverseModel, make_client
 from app.adapters.clock import VietnamClock
 from app.adapters.dynamodb.conversations import DynamoConversationStore
 from app.adapters.dynamodb.finance import DynamoFinanceReader
 from app.adapters.dynamodb.rate import DynamoRateCounter
+from app.adapters.dynamodb.recurring import DynamoRecurringWriter
 from app.adapters.dynamodb.requests import DynamoRequestLedger
 from app.adapters.dynamodb.table import open_table
 from app.adapters.prompts import read_system_prompt
@@ -25,6 +26,7 @@ from app.application.limits import RateLimiter
 from app.application.llm import LanguageModel
 from app.application.orchestrator import Orchestrator
 from app.application.registry import discover
+from app.application.reminder_writes import ReminderWriteService, WriteScope
 from app.application.reminders import ReminderService
 from app.application.safety import GuardedChat
 from app.application.summary import SummaryService
@@ -43,6 +45,7 @@ class Services:
     chat: GuardedChat
     summary: SummaryService
     reminders: ReminderService
+    reminder_writes: ReminderWriteService
 
 
 def build_services(
@@ -66,11 +69,21 @@ def build_services(
         clock,
         new_id,
     )
+
+    def write_scope_for(user_id: str) -> WriteScope:
+        return WriteScope(
+            DynamoFinanceReader(table, user_id),
+            DynamoRecurringWriter(table, user_id),
+            DynamoRequestLedger(table, user_id),
+        )
+
+    write_limiter = RateLimiter(lambda uid: DynamoRateCounter(table, uid), clock, scope="reminders")
     limiter = RateLimiter(lambda uid: DynamoRateCounter(table, uid), clock)
     return Services(
         chat=GuardedChat(chat_service, lambda uid: DynamoRequestLedger(table, uid), clock, limiter),
         summary=SummaryService(lambda uid: DynamoFinanceReader(table, uid), clock),
         reminders=ReminderService(lambda uid: DynamoFinanceReader(table, uid), clock),
+        reminder_writes=ReminderWriteService(write_scope_for, clock, write_limiter),
     )
 
 
@@ -89,19 +102,21 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.state.chat_service = services.chat
     app.state.summary_service = services.summary
     app.state.reminder_service = services.reminders
+    app.state.reminder_write_service = services.reminder_writes
     # Order matters: the last middleware added is the outermost, and CORS must wrap
     # every response, including 500s.
     install_error_handling(app)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type"],
     )
     app.include_router(health.router)
     app.include_router(chat.router)
     app.include_router(summary.router)
     app.include_router(reminders.router)
+    app.include_router(reminder_writes.router)
     return app
 
 

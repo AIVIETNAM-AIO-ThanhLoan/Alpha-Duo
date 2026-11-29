@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.application.tools import Risk, ToolContext
@@ -55,6 +55,9 @@ class RecurringExpensesOutput(_CamelModel):
     monthly: list[MonthlyExpense]
     weekly: list[WeeklyExpense]
     monthly_total: int
+    once: list[Payment] = Field(
+        description="One-off payments due today or later, on dueDate; amounts in whole dong."
+    )
     upcoming: list[Payment]
     upcoming_total: int
     overdue: list[Payment]
@@ -84,6 +87,11 @@ def _output(today: date, o: Overview) -> RecurringExpensesOutput:
         monthly=[_monthly(e) for e in o.active if e.cycle is Cycle.MONTHLY],
         weekly=[_weekly(e) for e in o.active if e.cycle is Cycle.WEEKLY],
         monthly_total=o.monthly_total,
+        once=[
+            Payment(recur_id=e.recur_id, name=e.name, due_date=e.due_date, amount=e.amount)
+            for e in o.active
+            if e.cycle is Cycle.ONCE and e.due_date and e.due_date >= today
+        ],
         upcoming=[Payment.from_due(p) for p in o.upcoming],
         upcoming_total=sum(p.amount for p in o.upcoming),
         overdue=[Payment.from_due(p) for p in o.overdue],
@@ -92,14 +100,15 @@ def _output(today: date, o: Overview) -> RecurringExpensesOutput:
 
 class RecurringExpensesTool:
     name: str = "recurring_expenses"
-    version: str = "1.0.0"
+    version: str = "1.1.0"
     description: str = (
         "List the user's fixed recurring expenses and what is due. Call it for questions "
         "about fixed or monthly bills, what must be paid this week or tomorrow, when a bill "
         "is due, the biggest fixed expense, the monthly fixed total, or forgotten/overdue "
         "payments. Takes no arguments. Amounts are whole dong (VND). monthlyTotal sums "
         "monthly expenses only; weekly expenses are listed separately and must not be "
-        "converted. upcoming covers the next 7 days starting tomorrow, with upcomingTotal. "
+        "converted. once lists one-off payments, not part of monthlyTotal. "
+        "upcoming covers the next 7 days starting tomorrow, with upcomingTotal. "
         "overdue lists unpaid payments whose due date has passed. Use today to tell which "
         "dueDate is tomorrow. This tool cannot add, edit or pay anything."
     )
