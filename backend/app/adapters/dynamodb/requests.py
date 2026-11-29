@@ -56,6 +56,7 @@ class DynamoRequestLedger:
                 conversation_id=str(current["conversationId"])
                 if "conversationId" in current
                 else None,
+                result=str(current["result"]) if "result" in current else None,
             )
         return None
 
@@ -71,6 +72,15 @@ class DynamoRequestLedger:
             UpdateExpression="SET #status = :done, reply = :reply, conversationId = :conv",
             ExpressionAttributeNames=_NAMES,
             ExpressionAttributeValues={":done": "done", ":reply": reply, ":conv": conversation_id},
+        )
+
+    async def finish_with(self, request_id: str, result: str) -> None:
+        await asyncio.to_thread(
+            self._table.update_item,
+            Key=self._key(request_id),
+            UpdateExpression="SET #status = :done, #result = :result",
+            ExpressionAttributeNames={**_NAMES, "#result": "result"},
+            ExpressionAttributeValues={":done": "done", ":result": result},
         )
 
     async def fail(self, request_id: str) -> None:
