@@ -59,3 +59,40 @@ export async function createReminder(userId: string, input: NewReminder, request
     return { item: { recurId: `local-${requestId}`, name, amount, dueDate }, source: 'mock' };
   }
 }
+
+export type ReminderChange = Pick<NewReminder, 'name' | 'amount' | 'dueDate'>;
+
+/** Khoản tạo tạm trên máy (chưa có backend) thì không gọi API khi sửa, xoá. */
+const isLocal = (recurId: string) => recurId.startsWith('local-');
+const reminderPath = (userId: string, recurId: string) =>
+  `/users/${encodeURIComponent(userId)}/reminders/${encodeURIComponent(recurId)}`;
+
+/** `PATCH /users/{userId}/reminders/{recurId}` (đề xuất, chờ Nhã). Chưa có backend thì chỉ đổi trên máy. */
+export async function updateReminder(
+  userId: string,
+  recurId: string,
+  change: ReminderChange,
+  requestId: string,
+): Promise<CreatedReminder> {
+  const local: CreatedReminder = { item: { recurId, ...change }, source: 'mock' };
+  if (isLocal(recurId)) return local;
+  try {
+    const item = await apiRequest<SeedPayment>(reminderPath(userId, recurId), { method: 'PATCH', body: { requestId, ...change } });
+    return { item, source: 'api' };
+  } catch (err) {
+    if (!(err instanceof ApiUnavailableError)) throw err;
+    return local;
+  }
+}
+
+/** `DELETE /users/{userId}/reminders/{recurId}` (đề xuất, chờ Nhã). Trả về nguồn đã xoá. */
+export async function deleteReminder(userId: string, recurId: string, requestId: string): Promise<DataSource> {
+  if (isLocal(recurId)) return 'mock';
+  try {
+    await apiRequest<unknown>(reminderPath(userId, recurId), { method: 'DELETE', body: { requestId } });
+    return 'api';
+  } catch (err) {
+    if (!(err instanceof ApiUnavailableError)) throw err;
+    return 'mock';
+  }
+}
