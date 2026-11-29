@@ -12,6 +12,8 @@ interface Props {
   /** Khoá các khoản người dùng đã bấm "Đã trả" trong phiên này */
   paid: ReadonlySet<string>;
   onPaid: (key: string) => void;
+  /** Bấm vào một dòng để sửa hoặc xoá */
+  onEdit: (reminder: ReminderView) => void;
 }
 
 const VISIBLE_ROWS = 3;
@@ -20,7 +22,7 @@ const VISIBLE_ROWS = 3;
  * Tin đầu tiên của trợ lý khi mở app: khoản quá hạn và khoản tới hạn trong 7 ngày.
  * Chữ do code viết sẵn; khi có khoản quá hạn thì tiêu đề nghiêm túc, không emoji.
  */
-export default function ReminderCard({ persona, reminders, paid, onPaid }: Props) {
+export default function ReminderCard({ persona, reminders, paid, onPaid, onEdit }: Props) {
   const [expanded, setExpanded] = useState(false);
   if (reminders.length === 0) return null;
 
@@ -57,7 +59,12 @@ export default function ReminderCard({ persona, reminders, paid, onPaid }: Props
           <ul className="divide-y divide-line">
             {shown.map((r) => (
               <li key={r.key} className="flex items-center gap-2 px-3.5 py-2.5">
-                <div className="min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => onEdit(r)}
+                  aria-label={`Sửa hoặc xoá ${r.name}`}
+                  className="-my-1 min-w-0 flex-1 rounded-lg py-1 text-left transition hover:bg-surface"
+                >
                   <p className="truncate text-[14px] font-semibold text-ink">{r.name}</p>
                   <p className="text-[12px]">
                     <span className={r.status === 'overdue' ? 'font-semibold text-red-600 dark:text-red-300' : r.daysLeft <= 1 ? 'font-semibold text-warn-600 dark:text-orange-300' : 'text-ink-muted'}>
@@ -65,7 +72,7 @@ export default function ReminderCard({ persona, reminders, paid, onPaid }: Props
                     </span>
                     <span className="text-ink-subtle"> · {shortDate(r.dueDate)}</span>
                   </p>
-                </div>
+                </button>
                 <span className="shrink-0 text-[14px] font-bold text-ink">{money(r.amount)}</span>
                 <button
                   type="button"
@@ -82,7 +89,7 @@ export default function ReminderCard({ persona, reminders, paid, onPaid }: Props
 
         {hasLocal && (
           <p className="border-t border-line px-3.5 py-2 text-[11px] text-ink-subtle">
-            Khoản bạn vừa thêm chỉ lưu tạm trên máy, tải lại trang sẽ mất.
+            Thay đổi của bạn chỉ lưu tạm trên máy, tải lại trang sẽ mất.
           </p>
         )}
 

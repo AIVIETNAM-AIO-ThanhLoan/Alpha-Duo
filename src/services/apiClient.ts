@@ -31,7 +31,7 @@ function contractError(body: unknown): { code: string; message: string } | null 
   return typeof code === 'string' && typeof message === 'string' ? { code, message } : null;
 }
 
-export async function apiRequest<T>(path: string, init: { method: 'GET' | 'POST'; body?: unknown }): Promise<T> {
+export async function apiRequest<T>(path: string, init: { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown }): Promise<T> {
   if (!API_URL) throw new ApiUnavailableError('Chưa cấu hình VITE_API_URL');
 
   const controller = new AbortController();
