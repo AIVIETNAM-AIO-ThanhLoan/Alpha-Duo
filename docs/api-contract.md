@@ -131,6 +131,48 @@ Dùng cùng hàm với tool `recurring_expenses`, để thẻ nhắc và câu tr
 
 > Chưa có thao tác "đã trả" hay "hoãn". Endpoint này chỉ đọc; đánh dấu lời nhắc cần một tool mức `write`, để sau.
 
+## 3c. Ghi lời nhắc: `POST`, `PATCH`, `DELETE`
+
+Ba thao tác này ghi vào khoản cố định (`RECUR`) của đúng `userId` trên đường dẫn. `GET /reminders` (mục 3b), tool `recurring_expenses` và tool `runway` đọc cùng dữ liệu nên thấy thay đổi ngay. Chỉ API ghi được; tool của AI vẫn chỉ đọc.
+
+| Thao tác | Body | Trả về |
+|---|---|---|
+| `POST /users/{userId}/reminders` | `{ requestId, name, amount, dueDate, repeat? }` | `201` và `{ recurId, name, dueDate, amount }` |
+| `PATCH /users/{userId}/reminders/{recurId}` | `{ requestId, name?, amount?, dueDate? }`, có ít nhất một trường cần sửa | `200` và `{ recurId, name, dueDate, amount }` |
+| `DELETE /users/{userId}/reminders/{recurId}` | `{ requestId }` | `200` và `{ recurId }` |
+
+Ví dụ body của `POST`:
+
+```json
+{ "requestId": "7f1c1f6e-3c58-4d0b-9a39-5a1b1c3d2e4f", "name": "Sinh nhật", "amount": 50000, "dueDate": "2026-11-28", "repeat": "none" }
+```
+
+| Trường | Quy tắc |
+|---|---|
+| `requestId` | UUID v4, bắt buộc ở cả ba thao tác |
+| `name` | 1 đến 60 ký tự sau khi cắt khoảng trắng hai đầu, không có xuống dòng hay ký tự điều khiển. Chỉ là dữ liệu, không bao giờ là lệnh cho AI |
+| `amount` | Số nguyên đồng, từ 1 đến 1.000.000.000 (không nhận chuỗi hay số thập phân) |
+| `dueDate` | `YYYY-MM-DD`, từ hôm nay đến hết 5 năm tới (tính 366 ngày mỗi năm). Riêng `PATCH` được gửi lại ngày đang hiện trên thẻ, kể cả đã quá hạn; khi đó lịch giữ nguyên |
+| `repeat` | Chỉ có ở `POST`: `"none"` (mặc định, trả một lần) hoặc `"monthly"` (hàng tháng, kể từ `dueDate`) |
+
+Trường lạ và trường có giá trị `null` đều bị từ chối.
+
+**Lỗi** (dạng như mục 4)
+
+| HTTP | `code` | Khi nào |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Sai quy tắc ở bảng trên |
+| 404 | `USER_NOT_FOUND` | `userId` không phải tài khoản mẫu |
+| 404 | `REMINDER_NOT_FOUND` | `recurId` không có, đã xoá, hoặc thuộc người khác |
+| 409 | `REMINDER_LIMIT_REACHED` | `POST` khi đã có 50 khoản đang hoạt động (tính cả khoản có sẵn) |
+| 429 | `RATE_LIMITED` | Quá 10 lần ghi mỗi phút hoặc 200 lần mỗi ngày. Đếm riêng với `POST /chat`, có header `Retry-After` |
+| 500 | `INTERNAL` | Lỗi khác |
+
+**Chống chạy trùng**
+- Gửi lại cùng `requestId` trong 10 phút: trả đúng kết quả lần đầu, không ghi lần hai và không tính vào giới hạn tần suất. Body của lần gửi lại không được xét ngoài bước kiểm tra đầu vào.
+- Phạm vi của `requestId` là một người dùng và một thao tác (với `PATCH` và `DELETE` thì thêm `recurId`). Lưu rồi xoá bằng cùng `requestId` vẫn chạy cả hai.
+- Lần đầu còn đang xử lý: chờ rồi trả cùng kết quả, quá thời gian chờ thì `500 INTERNAL`. Lần đầu bị lỗi: gửi lại thì được xử lý lại.
+
 ## 4. Lỗi
 
 Mọi lỗi trả cùng một dạng. `message` viết bằng tiếng Việt, hiển thị thẳng cho người dùng được, và **không lộ chi tiết kỹ thuật**.
