@@ -13,6 +13,7 @@ class InvalidRecordError(ValueError):
 class Cycle(StrEnum):
     MONTHLY = "monthly"
     WEEKLY = "weekly"
+    ONCE = "once"
 
 
 class TxType(StrEnum):
@@ -71,6 +72,8 @@ class RecurringExpense:
     due_day: int | None = None
     due_weekday: int | None = None
     active: bool = True
+    due_date: date | None = None  # only for ONCE
+    starts_on: date | None = None  # no occurrence counts before this day
 
     def __post_init__(self) -> None:
         _require_non_negative(self.amount)
@@ -80,6 +83,8 @@ class RecurringExpense:
             self.due_weekday is None or not 0 <= self.due_weekday <= 6
         ):
             raise InvalidRecordError("weekly expense needs dueWeekday between 0 and 6")
+        if self.cycle is Cycle.ONCE and self.due_date is None:
+            raise InvalidRecordError("one-off expense needs dueDate")
 
 
 @dataclass(frozen=True, slots=True)

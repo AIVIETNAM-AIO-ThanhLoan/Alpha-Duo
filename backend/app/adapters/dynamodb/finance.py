@@ -32,11 +32,14 @@ class DynamoFinanceReader:
         self._pk = user_pk(user_id)
 
     def _query(self, condition: ConditionBase) -> list[Mapping[str, object]]:
-        response = self._table.query(KeyConditionExpression=condition)
+        # Consistent: the card and the chat must see a reminder right after it is written.
+        response = self._table.query(KeyConditionExpression=condition, ConsistentRead=True)
         items: list[Mapping[str, object]] = list(response["Items"])
         while "LastEvaluatedKey" in response:
             response = self._table.query(
-                KeyConditionExpression=condition, ExclusiveStartKey=response["LastEvaluatedKey"]
+                KeyConditionExpression=condition,
+                ConsistentRead=True,
+                ExclusiveStartKey=response["LastEvaluatedKey"],
             )
             items.extend(response["Items"])
         return items

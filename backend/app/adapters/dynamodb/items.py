@@ -47,6 +47,10 @@ def _optional_str(item: Item, key: str) -> str | None:
     return _str(item, key) if key in item else None
 
 
+def _optional_date(item: Item, key: str) -> date | None:
+    return date.fromisoformat(_str(item, key)) if key in item else None
+
+
 def _bool(item: Item, key: str) -> bool:
     value = item.get(key, False)
     if not isinstance(value, bool):
@@ -96,7 +100,20 @@ def recurring_from_item(item: Item) -> RecurringExpense:
         due_day=_optional_int(item, "dueDay"),
         due_weekday=_optional_int(item, "dueWeekday"),
         active=item.get("active", True) is True,
+        due_date=_optional_date(item, "dueDate"),
+        starts_on=_optional_date(item, "startsOn"),
     )
+
+
+def schedule_attributes(e: RecurringExpense) -> dict[str, str | int]:
+    """The attributes that say when an expense is due; unset ones are left out."""
+    values: dict[str, str | int | None] = {
+        "dueDay": e.due_day,
+        "dueWeekday": e.due_weekday,
+        "dueDate": e.due_date.isoformat() if e.due_date else None,
+        "startsOn": e.starts_on.isoformat() if e.starts_on else None,
+    }
+    return {k: v for k, v in values.items() if v is not None}
 
 
 def reminder_from_item(item: Item) -> Reminder:

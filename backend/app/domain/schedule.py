@@ -31,8 +31,10 @@ def next_payday(payday: int, today: date) -> date:
 
 
 def is_due(expense: RecurringExpense, day: date) -> bool:
-    if not expense.active:
+    if not expense.active or (expense.starts_on and day < expense.starts_on):
         return False
+    if expense.cycle is Cycle.ONCE:
+        return day == expense.due_date
     if expense.cycle is Cycle.WEEKLY:
         return day.weekday() == expense.due_weekday
     return expense.due_day is not None and day == clamp_day(day.year, day.month, expense.due_day)
@@ -60,12 +62,24 @@ def overdue(reminders: Iterable[Reminder], today: date) -> list[Reminder]:
 def overdue_payments(
     reminders: Iterable[Reminder], expenses: Iterable[RecurringExpense], today: date
 ) -> list[DuePayment]:
-    """Overdue reminders as payments, named after their recurring expense."""
-    names = {e.recur_id: e.name for e in expenses}
-    return [
-        DuePayment(r.recur_id, names.get(r.recur_id, r.recur_id), r.due_date, r.amount)
-        for r in overdue(reminders, today)
-    ]
+    """Overdue reminders and past one-off expenses, with the expense's current name and amount.
+
+    Reminders of a deleted expense, or from before its new start date, no longer count.
+    """
+    by_id = {e.recur_id: e for e in expenses}
+    result: list[DuePayment] = []
+    for r in overdue(reminders, today):
+        e = by_id.get(r.recur_id)
+        if e is None:
+            result.append(DuePayment(r.recur_id, r.recur_id, r.due_date, r.amount))
+        elif e.active and not (e.starts_on and r.due_date < e.starts_on):
+            result.append(DuePayment(e.recur_id, e.name, r.due_date, e.amount))
+    result.extend(
+        DuePayment(e.recur_id, e.name, e.due_date, e.amount)
+        for e in by_id.values()
+        if e.active and e.cycle is Cycle.ONCE and e.due_date and e.due_date < today
+    )
+    return sorted(result, key=lambda p: p.due_date)
 
 
 def monthly_fixed_total(expenses: Iterable[RecurringExpense]) -> int:
