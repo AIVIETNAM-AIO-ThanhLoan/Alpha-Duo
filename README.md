@@ -91,7 +91,7 @@ File `amplify.yml` ở thư mục gốc đã khai báo sẵn cách build: chạy
 - **Tự thêm lời nhắc:** nút **+** bên trái ô nhắn. Bấm vào một dòng trong thẻ nhắc để sửa hoặc xoá (nút Xoá phải bấm hai lần).
 - **Không đùa khi nghiêm trọng:** prompt bắt trợ lý bỏ đùa và emoji khi nói về thiếu tiền hay khoản quá hạn, kể cả với người thích kiểu Gen Z.
 - **Cuộc trò chuyện mới:** nút **+** ở góc trên bên phải.
-- **Không có backend:** cạnh tên app hiện huy hiệu **"Dữ liệu thử"**. Câu trả lời, thẻ và biểu đồ lấy từ dữ liệu mẫu ở máy, cùng số với dữ liệu nạp vào DynamoDB. Lời nhắc tự thêm chỉ lưu tạm.
+- **Không có backend:** cạnh tên app hiện huy hiệu **"Dữ liệu thử"**. Câu trả lời, thẻ và biểu đồ lấy từ dữ liệu mẫu ở máy, cùng số với dữ liệu nạp vào DynamoDB. Lời nhắc tự thêm, sửa, xoá chỉ có hiệu lực tới khi tải lại trang.
 - Gõ **"thử cảnh báo"** để xem thẻ cảnh báo (`AlertCard`).
 
 ## Cấu trúc thư mục

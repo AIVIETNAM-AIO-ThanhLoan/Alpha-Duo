@@ -12,10 +12,10 @@ interface RemindersState {
 }
 
 /** Thay khoản `replaceKey` (nếu có) bằng `item`; khoản vừa thêm/sửa hiện cả khi hạn xa hơn 7 ngày. */
-function put(state: RemindersState, replaceKey: string | null, item: SeedPayment, localOnly: boolean): RemindersState {
+function put(state: RemindersState, replaceKey: string | null, item: SeedPayment): RemindersState {
   const [view] = pickReminders([item], state.asOf, Infinity);
   const rest = state.items.filter((x) => x.key !== replaceKey);
-  return { ...state, items: [...rest, { ...view, localOnly }].sort((a, b) => a.daysLeft - b.daysLeft) };
+  return { ...state, items: [...rest, view].sort((a, b) => a.daysLeft - b.daysLeft) };
 }
 
 /** Thẻ nhắc khi mở app và bảng thêm/sửa/xoá lời nhắc của một tài khoản. */
@@ -45,10 +45,10 @@ export function useReminders(userId: string) {
   const save = useCallback(
     async (input: NewReminder, requestId: string) => {
       const { name, amount, dueDate } = input;
-      const { item, source } = editing
+      const item = editing
         ? await updateReminder(userId, editing.recurId, { name, amount, dueDate }, requestId)
         : await createReminder(userId, input, requestId);
-      setReminders((r) => r && put(r, editing?.key ?? null, item, source !== 'api'));
+      setReminders((r) => r && put(r, editing?.key ?? null, item));
       setSheet(null);
     },
     [userId, editing],
