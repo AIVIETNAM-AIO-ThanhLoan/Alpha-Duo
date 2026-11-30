@@ -1,6 +1,6 @@
 """Last check on the model's reply before it reaches the user.
 
-Small models (Amazon Nova Lite) do not always follow the prompt's form rules, so the ones code
+Models (e.g. Amazon Nova) do not always follow the prompt's form rules, so the ones code
 can enforce without touching meaning are enforced here: no emoji when the reply is about money
 running out, an overdue payment, or serious mode; no markdown headings; a cap on sentences
 and bullets, tighter when the user is in a hurry. Lines with numbers are kept first, so the
