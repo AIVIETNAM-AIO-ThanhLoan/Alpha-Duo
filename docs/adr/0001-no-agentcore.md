@@ -1,7 +1,7 @@
 # ADR 0001: Không dùng Amazon Bedrock AgentCore, giữ FastAPI + Lambda + Bedrock Converse
 
 - Ngày: 27/11/2026
-- Trạng thái: đề xuất (chờ Nhã đồng ý)
+- Trạng thái: đã chấp nhận (Nhã đồng ý ngày 30/11/2026)
 - Người viết: Loan
 
 ## Bối cảnh
