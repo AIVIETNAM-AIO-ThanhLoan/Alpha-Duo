@@ -1,12 +1,32 @@
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Self
 
 from fastapi import APIRouter, Depends, Path, Request
 
 from app.adapters.api.schemas import MAX_ID_CHARS, ApiModel
 from app.application.summary import SummaryService
+from app.domain.forecast import DayBalance
 
 router = APIRouter()
+
+
+class DueItemOut(ApiModel):
+    name: str
+    amount: int
+
+
+class ForecastPointOut(ApiModel):
+    date: date
+    balance: int
+    due_items: list[DueItemOut]
+
+    @classmethod
+    def of(cls, d: DayBalance) -> Self:
+        return cls(
+            date=d.day,
+            balance=d.balance,
+            due_items=[DueItemOut(name=e.name, amount=e.amount) for e in d.due],
+        )
 
 
 class SummaryResponse(ApiModel):
@@ -17,6 +37,9 @@ class SummaryResponse(ApiModel):
     payday: int
     next_payday: date
     days_to_payday: int
+    broke_date: date | None
+    shortfall_at_payday: int
+    points: list[ForecastPointOut]
     as_of: datetime
 
 
@@ -41,5 +64,8 @@ async def summary(
         payday=s.payday,
         next_payday=s.next_payday,
         days_to_payday=s.days_to_payday,
+        broke_date=s.broke_date,
+        shortfall_at_payday=s.shortfall_at_payday,
+        points=[ForecastPointOut.of(d) for d in s.days],
         as_of=s.as_of,
     )

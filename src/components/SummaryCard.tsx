@@ -10,15 +10,35 @@ interface Props {
   persona: DemoAccount;
   summary: AccountSummary | null;
   loading: boolean;
-  /** Biểu đồ dự báo dựng từ dữ liệu mẫu; tắt khi đang dùng backend thật (API chưa trả dãy số dư theo ngày). */
-  showForecast: boolean;
+  /** Số liệu từ backend thật: biểu đồ lấy dãy số dư của API, không dùng dữ liệu mẫu */
+  fromApi: boolean;
 }
 
-export default function SummaryCard({ persona, summary, loading, showForecast }: Props) {
+interface ChartData {
+  forecast: BalanceForecast;
+  asOf: string;
+  sample: boolean;
+}
+
+/** Backend có dãy số dư thì dùng (tự cập nhật khi thêm, sửa, xoá lời nhắc); chạy không có backend thì tính từ dữ liệu mẫu. */
+function chartData(userId: string, summary: AccountSummary | null, fromApi: boolean): ChartData | null {
+  if (fromApi) {
+    if (!summary?.points?.length) return null;
+    const { points, brokeDate, shortfallAtPayday, asOf } = summary;
+    return {
+      forecast: { points, runOutDate: brokeDate ?? null, shortfallAtPayday: shortfallAtPayday ?? points[points.length - 1].balance },
+      asOf: (asOf ?? points[0].date).slice(0, 10),
+      sample: false,
+    };
+  }
+  const seed = getSeedForecastInput(userId);
+  return seed ? { forecast: projectBalance(seed), asOf: seed.asOf, sample: true } : null;
+}
+
+export default function SummaryCard({ persona, summary, loading, fromApi }: Props) {
   const [hidden, setHidden] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const seedInput = useMemo(() => getSeedForecastInput(persona.userId), [persona.userId]);
-  const forecast = useMemo(() => (seedInput ? projectBalance(seedInput) : null), [seedInput]);
+  const chart = useMemo(() => chartData(persona.userId, summary, fromApi), [persona.userId, summary, fromApi]);
   const { profile } = persona;
   const money = (n: number | undefined) => (n === undefined ? (loading ? '…' : '—') : hidden ? '••••••' : formatVND(n));
   const days = summary?.daysToPayday;
@@ -49,10 +69,10 @@ export default function SummaryCard({ persona, summary, loading, showForecast }:
             sub={days === undefined ? (loading ? '…' : '—') : days === 0 ? 'Hôm nay 🎉' : `Còn ${days} ngày`}
           />
         </div>
-        {showForecast && forecast && <ForecastLine forecast={forecast} onOpen={() => setSheetOpen(true)} />}
+        {chart && <ForecastLine forecast={chart.forecast} onOpen={() => setSheetOpen(true)} />}
       </div>
-      {showForecast && forecast && seedInput && (
-        <ForecastSheet open={sheetOpen} forecast={forecast} asOf={seedInput.asOf} onClose={() => setSheetOpen(false)} />
+      {chart && (
+        <ForecastSheet open={sheetOpen} forecast={chart.forecast} asOf={chart.asOf} sample={chart.sample} onClose={() => setSheetOpen(false)} />
       )}
     </div>
   );

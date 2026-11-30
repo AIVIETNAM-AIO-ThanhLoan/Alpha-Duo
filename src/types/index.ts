@@ -43,6 +43,15 @@ export interface AccountSummary {
   /** YYYY-MM-DD */
   nextPayday: string;
   daysToPayday: number;
+  /** Các trường dưới chỉ có khi lấy từ backend (`GET /summary`) */
+  /** Thời điểm tính, +07:00 */
+  asOf?: string;
+  /** Ngày hết tiền (YYYY-MM-DD); null nếu đủ tới lương */
+  brokeDate?: string | null;
+  /** Số dư cuối ngày lương, trước khi nhận lương (đồng); âm là thiếu */
+  shortfallAtPayday?: number;
+  /** Số dư cuối mỗi ngày, từ hôm nay tới ngày lương; cùng công thức với tool runway */
+  points?: { date: string; balance: number; dueItems: { name: string; amount: number }[] }[];
 }
 
 /** Tài khoản mẫu = dữ liệu (theo mô hình DynamoDB) + phần hiển thị/giọng trả lời mock. */

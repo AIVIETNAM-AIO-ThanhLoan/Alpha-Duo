@@ -72,3 +72,19 @@ def test_only_minh_has_an_overdue_reminder() -> None:
 
     assert [(r.recur_id, r.due_date.isoformat()) for r in late["minh"]] == [("wifi", "2026-11-10")]
     assert late["lan"] == [] and late["co-ha"] == []
+
+
+@pytest.mark.parametrize("user_id", USERS)
+def test_daily_balances_run_from_today_to_payday(user_id: str) -> None:
+    user = seed_user(user_id)
+
+    result = forecast_runway(user.profile, user.expenses, user.transactions, seed_today())
+
+    days = result.days
+    assert days[0].day == seed_today() and days[0].balance == result.balance and days[0].due == ()
+    assert days[-1].day == result.next_payday
+    assert days[-1].balance == result.shortfall_at_payday
+    assert len(days) == result.days_to_payday + 1
+    for before, after in zip(days, days[1:], strict=False):
+        spent = result.daily_variable + sum(e.amount for e in after.due)
+        assert after.balance == before.balance - spent
