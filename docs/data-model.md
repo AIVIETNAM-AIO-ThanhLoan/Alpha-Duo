@@ -101,7 +101,7 @@ Khoản phải chi đều đặn: tiền trọ, điện nước, gym, đi chợ 
 
 #### Bổ sung khi ghi lời nhắc qua API
 
-`POST`, `PATCH`, `DELETE /users/{userId}/reminders` (hợp đồng API mục 3c) ghi vào chính các bản ghi `RECUR`. Ngoài bảng trên, bản ghi có thể có thêm các giá trị và thuộc tính sau. Dữ liệu mẫu chưa dùng phần này.
+`POST`, `PATCH`, `DELETE /users/{userId}/reminders` (hợp đồng API mục 3c) ghi vào chính các bản ghi `RECUR`. Ngoài bảng trên, bản ghi có thể có thêm các giá trị và thuộc tính sau. Dữ liệu mẫu chưa dùng phần này, trừ `active = true`.
 
 | Thuộc tính | Kiểu | Ghi chú |
 |---|---|---|
@@ -217,7 +217,7 @@ Vì vậy lưu rồi xoá bằng cùng một `requestId` là hai bản ghi khác
 - Thuộc tính: `hits` (số lần đã tính) và `expiresAt`. Tăng bằng một `UpdateItem` có điều kiện `hits` chưa tới giới hạn, nên yêu cầu bị từ chối không làm tăng bộ đếm đã đầy.
 - Kiểm tra phút trước, ngày sau: bị từ chối vì trần phút thì không trừ vào trần ngày.
 - TTL chỉ để dọn bản ghi cũ. Giới hạn tự mới lại vì khoá của phút hoặc ngày kế tiếp khác đi, không phụ thuộc lúc DynamoDB dọn.
-- Gửi lại một `requestId` đã có kết quả không bị đếm. Yêu cầu đã qua bước kiểm tra đầu vào rồi mới lỗi (ví dụ `404`, quá 50 khoản, ngày trước hôm nay) vẫn bị đếm.
+- Gửi lại một `requestId` đã có kết quả không bị đếm. Yêu cầu đã qua bước kiểm tra đầu vào rồi mới lỗi (ví dụ `404 REMINDER_NOT_FOUND`, quá 50 khoản, ngày trước hôm nay) vẫn bị đếm. `404 USER_NOT_FOUND` thì không.
 - Ngày và phút ở đây theo giờ thật, không theo `DEMO_TODAY`.
 
 ## 3. Các truy vấn chính
