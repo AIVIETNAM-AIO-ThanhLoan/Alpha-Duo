@@ -1,4 +1,4 @@
-# ADR 0004: Chống chạy trùng và giới hạn tần suất ngay trong bảng chính
+# ADR 0005: Chống chạy trùng và giới hạn tần suất ngay trong bảng chính
 
 - Ngày ghi: 30/11/2026
 - Trạng thái: đang áp dụng

@@ -1,4 +1,4 @@
-# ADR 0002: Dùng Amazon Nova Pro làm model chạy thật
+# ADR 0003: Dùng Amazon Nova Pro làm model chạy thật
 
 - Ngày ghi: 30/11/2026
 - Trạng thái: đang áp dụng
@@ -6,8 +6,7 @@
 ## Bối cảnh
 
 - App gọi model qua Amazon Bedrock Converse API, có tool use. Ngân sách AWS là 20$.
-- Lambda chạy bằng role có sẵn, role này không có quyền gọi Claude (ADR 0001, `0001-lambda-dung-role-co-san.md`).
-- Các model Claude đã thử đều không dùng được trên bản deploy (`backend/DEPLOY.md`, mục 3.1): Sonnet 4.6 gọi được bằng user deploy nhưng role của Lambda không có quyền; Haiku 4.5 thiếu quyền AWS Marketplace; các bản khác không có cho tài khoản này hoặc ở trạng thái Legacy.
+- Lambda chạy bằng role có sẵn, role này chỉ cho gọi các model `amazon.nova-*`, nên Lambda không gọi được Claude (ADR 0002, `0002-lambda-dung-role-co-san.md`; `backend/DEPLOY.md`, mục 3.2).
 - Thử giọng có chấm số liệu (`docs/quan-ly-chi-phi.md`): Nova Lite đạt 2–3/11 và chép sai số tiền; Nova Pro đạt Lan 10/11, Cô Hà 7/10, Minh 7/11.
 
 ## Quyết định

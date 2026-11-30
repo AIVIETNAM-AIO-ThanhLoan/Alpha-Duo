@@ -1,4 +1,4 @@
-# ADR 0001: Lambda dùng IAM role có sẵn
+# ADR 0002: Lambda dùng IAM role có sẵn
 
 - Ngày ghi: 30/11/2026
 - Trạng thái: đang áp dụng

@@ -1,4 +1,4 @@
-# ADR 0003: Xoá lời nhắc là xoá mềm
+# ADR 0004: Xoá lời nhắc là xoá mềm
 
 - Ngày ghi: 30/11/2026
 - Trạng thái: đang áp dụng
