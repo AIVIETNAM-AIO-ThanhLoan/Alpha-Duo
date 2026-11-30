@@ -8,7 +8,7 @@ from datetime import date, datetime
 
 from app.application.chat import Clock, business_now
 from app.application.ports import FinanceReader
-from app.domain.forecast import forecast_runway, forecast_window_start
+from app.domain.forecast import DayBalance, forecast_runway, forecast_window_start
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +20,10 @@ class AccountSummary:
     payday: int
     next_payday: date
     days_to_payday: int
+    # Same simulation as the runway tool, so the chart matches the assistant's answer.
+    broke_date: date | None
+    shortfall_at_payday: int
+    days: tuple[DayBalance, ...]
     as_of: datetime
 
 
@@ -46,5 +50,8 @@ class SummaryService:
             payday=profile.payday,
             next_payday=f.next_payday,
             days_to_payday=f.days_to_payday,
+            broke_date=f.run_out_date,
+            shortfall_at_payday=f.shortfall_at_payday,
+            days=f.days,
             as_of=business_now(self._clock).replace(microsecond=0),
         )

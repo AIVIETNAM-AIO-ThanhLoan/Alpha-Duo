@@ -46,7 +46,9 @@ def test_summary_matches_seed_expectations(
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == ORIGIN
-    assert response.json() == {
+    body = response.json()
+    points = body.pop("points")
+    assert body == {
         "userId": user_id,
         "displayName": name,
         "balance": expected["balance"],
@@ -54,8 +56,25 @@ def test_summary_matches_seed_expectations(
         "payday": payday,
         "nextPayday": expected["nextPayday"],
         "daysToPayday": days,
+        "brokeDate": expected["runOutDate"],
+        "shortfallAtPayday": expected["shortfallAtPayday"],
         "asOf": "2026-11-25T09:30:15+07:00",
     }
+    assert len(points) == days + 1
+    assert points[0] == {"date": "2026-11-25", "balance": expected["balance"], "dueItems": []}
+    assert points[-1]["date"] == expected["nextPayday"]
+    assert points[-1]["balance"] == expected["shortfallAtPayday"]
+
+
+def test_points_list_payments_and_run_out_where_the_runway_tool_says(env: Any) -> None:
+    client, _ = env
+
+    body = client.get("/users/minh/summary").json()
+
+    by_date = {p["date"]: p for p in body["points"]}
+    assert by_date["2026-11-30"]["dueItems"] == [{"name": "Xăng xe", "amount": 100000}]
+    first_negative = next(p["date"] for p in body["points"] if p["balance"] < 0)
+    assert first_negative == body["brokeDate"] == "2026-11-29"
 
 
 def test_card_and_runway_tool_give_the_same_numbers(env: Any) -> None:
@@ -67,7 +86,7 @@ def test_card_and_runway_tool_give_the_same_numbers(env: Any) -> None:
         tool.invoke(ToolContext("lan", seed_today(), DynamoFinanceReader(table, "lan")), {})
     )
 
-    for key in ("balance", "spentThisMonth", "nextPayday", "daysToPayday"):
+    for key in ("balance", "spentThisMonth", "nextPayday", "daysToPayday", "shortfallAtPayday"):
         assert card[key] == result.content[key]
 
 

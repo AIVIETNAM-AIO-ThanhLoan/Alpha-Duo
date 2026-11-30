@@ -14,6 +14,14 @@ VARIABLE_WINDOW_DAYS = 28
 
 
 @dataclass(frozen=True, slots=True)
+class DayBalance:
+    day: date
+    # End-of-day balance in dong; negative once the money has run out.
+    balance: int
+    due: tuple[RecurringExpense, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RunwayForecast:
     balance: int
     daily_variable: int
@@ -26,6 +34,8 @@ class RunwayForecast:
     days_before_payday: int | None
     shortfall_at_payday: int
     spent_this_month: int
+    # Today (current balance, nothing due) then each day through payday, before the salary.
+    days: tuple[DayBalance, ...] = ()
 
     @property
     def enough(self) -> bool:
@@ -88,6 +98,25 @@ def spent_this_month(transactions: Iterable[Transaction], today: date) -> int:
     )
 
 
+def daily_balances(
+    balance: int,
+    variable: int,
+    expenses: Sequence[RecurringExpense],
+    today: date,
+    payday: date,
+) -> tuple[DayBalance, ...]:
+    """Today, then each day from tomorrow through payday minus the daily variable spend and
+    the expenses due that day. Expenses due today count as already paid."""
+    days = [DayBalance(today, balance, ())]
+    day = today
+    while day < payday:
+        day += timedelta(days=1)
+        due = tuple(e for e in expenses if is_due(e, day))
+        balance -= variable + sum(e.amount for e in due)
+        days.append(DayBalance(day, balance, due))
+    return tuple(days)
+
+
 def forecast_runway(
     profile: Profile,
     expenses: Sequence[RecurringExpense],
@@ -100,14 +129,8 @@ def forecast_runway(
     """
     variable = daily_variable(transactions, today)
     payday = next_payday(profile.payday, today)
-    balance = profile.balance
-    run_out: date | None = None
-    day = today
-    while day < payday:
-        day += timedelta(days=1)
-        balance -= variable + sum(e.amount for e in expenses if is_due(e, day))
-        if balance < 0 and run_out is None:
-            run_out = day
+    days = daily_balances(profile.balance, variable, expenses, today, payday)
+    run_out = next((d.day for d in days[1:] if d.balance < 0), None)
     return RunwayForecast(
         balance=profile.balance,
         daily_variable=variable,
@@ -116,6 +139,7 @@ def forecast_runway(
         run_out_date=run_out,
         days_until_broke=(run_out - today).days if run_out else 0,
         days_before_payday=(payday - run_out).days if run_out else None,
-        shortfall_at_payday=balance,
+        shortfall_at_payday=days[-1].balance,
         spent_this_month=spent_this_month(transactions, today),
+        days=days,
     )
