@@ -17,7 +17,7 @@ Nhóm: Loan (giao diện `src/`, prompt `backend/app/prompts/`, tình huống th
 ## Công nghệ
 - Giao diện: Vite + React + TypeScript + Tailwind CSS (build tĩnh, deploy AWS Amplify).
 - Backend: **Python 3.12 + FastAPI**, chạy trên AWS Lambda qua adapter Mangum. Schema bằng Pydantic v2, cấu hình bằng `pydantic-settings`. Hạ tầng viết bằng AWS SAM (`template.yaml`).
-- AI: Amazon Bedrock (Claude) qua `boto3`. Ưu tiên Converse API nếu model hỗ trợ tool use (xác minh trong tài liệu Bedrock trước khi dùng). Chat thường dùng model nhỏ; không làm đọc ảnh hoá đơn.
+- AI: Amazon Bedrock (Amazon Nova Pro, dự phòng Nova Lite) qua `boto3`, dùng Converse API có tool use. Model chọn bằng `BEDROCK_MODEL_ID`; không làm đọc ảnh hoá đơn.
 - Dữ liệu: DynamoDB, một bảng `ViBan`.
 - Ngân sách AWS chỉ 20$, dành cho Bedrock. Không tạo tài nguyên chạy 24/7 (không dùng RDS, NAT Gateway).
 
