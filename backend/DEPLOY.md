@@ -97,7 +97,7 @@ Những lần sau (sau khi tải zip mới) chỉ cần `sam build --use-contain
 
 | Model / ID | Kết quả |
 |---|---|
-| `apac.amazon.nova-pro-v1:0` (Nova Pro) | Model chạy thật, đang deploy. Theo docs/quan-ly-chi-phi.md của nhóm, Nova Pro cho kết quả chính xác hơn Nova Lite trong các lượt thử; tuy nhiên Nova Pro vẫn từng trả sai số ngày tới lương (2 trong 5 lần thử tay ngày 30/11, đọc nhầm ngày lương 05/12 thành 5 ngày), nên cần kiểm tra lại các câu hỏi về số liệu trước khi demo. |
+| `apac.amazon.nova-pro-v1:0` (Nova Pro) | Model chạy thật, đang deploy. Theo docs/quan-ly-chi-phi.md của nhóm, Nova Pro cho kết quả chính xác hơn Nova Lite trong các lượt thử. Trước khi thêm label vào tool runway: thử tay ngày 30/11, 3/5 lần đúng số ngày tới lương (2 lần đọc nhầm ngày lương 05/12 thành 5 ngày). Sau khi thêm label (tool runway 2.1.0): thử tay ngày 30/11 trên stack thật, Minh 5/5 lần đúng '10 ngày', Lan 3/3 lần đúng '15 ngày'. Mẫu nhỏ, chưa phải kiểm chứng đầy đủ nên vẫn cần chạy lại các câu hỏi về số liệu với đúng model sẽ demo. |
 | `apac.amazon.nova-lite-v1:0` (Nova Lite) | **Dự phòng rẻ hơn.** Từng chép sai số tiền khi thử, chỉ dùng khi cần tiết kiệm hoặc Nova Pro không gọi được |
 | `global.anthropic.claude-sonnet-4-6` | Gọi thành công bằng user của bạn, nhưng role của Lambda **không có quyền Claude**, nên không dùng được trên bản deploy |
 | Claude Haiku 5.5, Claude Sonnet 5, Claude Sonnet 5.5 | Báo *not available for this account* |
