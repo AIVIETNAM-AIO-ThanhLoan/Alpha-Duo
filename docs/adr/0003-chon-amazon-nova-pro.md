@@ -6,7 +6,7 @@
 ## Bối cảnh
 
 - App gọi model qua Amazon Bedrock Converse API, có tool use. Ngân sách AWS là 20$.
-- Lambda chạy bằng role có sẵn, role này chỉ cho gọi các model `amazon.nova-*`, nên Lambda không gọi được Claude (ADR 0002, `0002-lambda-dung-role-co-san.md`; `backend/DEPLOY.md`, mục 3.2).
+- Lambda chạy bằng role có sẵn, role này chỉ cho gọi các model của Amazon (danh sách cụ thể trong ADR 0002), không có Claude, nên Lambda không gọi được Claude (ADR 0002, `0002-lambda-dung-role-co-san.md`; `backend/DEPLOY.md`, mục 3.2).
 - Thử giọng có chấm số liệu (`docs/quan-ly-chi-phi.md`): Nova Lite đạt 2–3/11 và chép sai số tiền; Nova Pro đạt Lan 10/11, Cô Hà 7/10, Minh 7/11.
 
 ## Quyết định
