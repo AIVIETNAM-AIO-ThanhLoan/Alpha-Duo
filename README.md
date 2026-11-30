@@ -1,12 +1,23 @@
-# Ví Bạn – Trợ lý tài chính cá nhân (giao diện)
+# Ví Bạn – Trợ lý tài chính cá nhân
 
-Giao diện web app chatbot trợ lý tài chính cá nhân, dạng điện thoại. **Giai đoạn này chỉ có frontend tĩnh**: chưa gọi AI, chưa kết nối database. Trợ lý trả lời bằng câu trả lời giả lập (mock), dựa trên dữ liệu giao dịch mẫu.
+Chatbot trợ lý tài chính cho người Việt, dạng app điện thoại. Trợ lý trả lời câu hỏi như "còn đủ tiền tới lương không?", "tuần này phải trả gì?" bằng số liệu thật của từng người, với giọng nói hợp từng người: Gen Z với bạn trẻ, lịch sự với người đi làm, lễ phép với người lớn tuổi.
 
-Công nghệ: Vite + React + TypeScript + Tailwind CSS. Deploy trên **AWS Amplify Hosting**. Mô hình dữ liệu đã thiết kế sẵn cho **Amazon DynamoDB** (xem [docs/data-model.md](docs/data-model.md)).
+**Số liệu luôn do code tính, AI chỉ diễn đạt lại.** Mỗi chức năng là một **tool** cắm vào bộ điều phối AI; AI chọn tool, code tính số dư, ngày hết tiền và các khoản đến hạn.
 
-## Chạy thử
+| Phần | Công nghệ |
+|---|---|
+| Giao diện (`src/`) | Vite + React + TypeScript + Tailwind CSS, deploy trên **AWS Amplify Hosting** |
+| Backend (`backend/`) | Python 3.12 + FastAPI trên **AWS Lambda** (Mangum), hạ tầng viết bằng AWS SAM (`template.yaml`) |
+| AI | **Amazon Bedrock** (Amazon Nova) qua Converse API, có tool use |
+| Dữ liệu | **Amazon DynamoDB**, một bảng `ViBan` ([docs/data-model.md](docs/data-model.md)) |
 
-Cần Node.js 18 trở lên.
+**Tool đang chạy:** `runway` (dự báo bao giờ hết tiền, đủ tới lương không) và `recurring_expenses` (khoản cố định, sắp đến hạn, quá hạn). Lời nhắc người dùng tự thêm qua giao diện được lưu vào DynamoDB, nên trợ lý cũng đọc được.
+
+**Tài liệu:** hợp đồng API [docs/api-contract.md](docs/api-contract.md) · deploy backend [backend/DEPLOY.md](backend/DEPLOY.md) · quản lý ngân sách 20$ [docs/quan-ly-chi-phi.md](docs/quan-ly-chi-phi.md) · tài khoản mẫu [docs/sample-personas.md](docs/sample-personas.md) · phân công [docs/PHAN-CONG.md](docs/PHAN-CONG.md) · quyết định kiến trúc [docs/adr/](docs/adr/).
+
+## Chạy thử giao diện
+
+Cần Node.js 18 trở lên. Backend chạy ở máy: xem [backend/DEPLOY.md](backend/DEPLOY.md).
 
 ```bash
 npm install
@@ -30,7 +41,7 @@ Sao chép `.env.example` thành `.env.local` (file này không được đưa l�
 
 | Biến | Ý nghĩa |
 |---|---|
-| `VITE_API_URL` | Địa chỉ API backend, không có `/` ở cuối. **Để trống thì trợ lý trả lời mock.** Có giá trị thì app gọi `POST ${VITE_API_URL}/chat`. |
+| `VITE_API_URL` | Địa chỉ API backend (output `ApiUrl` của `sam deploy`), không có `/` ở cuối. **Để trống thì app chạy bằng dữ liệu mẫu ở máy.** Có giá trị thì app gọi `/chat`, `/users/{id}/summary` và `/users/{id}/reminders`. |
 
 Vite đưa biến môi trường vào code **lúc build**. Vì vậy sau khi đổi biến, phải chạy lại `npm run dev`, hoặc build lại trên Amplify.
 
@@ -73,51 +84,54 @@ File `amplify.yml` ở thư mục gốc đã khai báo sẵn cách build: chạy
 
 ## Thử các tính năng
 
-- Bấm các gợi ý hoặc gõ câu hỏi → trợ lý trả lời sau khoảng 1 giây.
-- Chưa đặt `VITE_API_URL` hoặc backend chưa chạy → cạnh tên app hiện huy hiệu **"Dữ liệu thử"**, câu trả lời và thẻ tóm tắt lấy từ dữ liệu mẫu ở máy.
-- Gõ **"thử cảnh báo"** → hiện thẻ cảnh báo (`AlertCard`) có 2 nút hành động.
-- Bấm avatar tài khoản ở góc trên → đổi giữa 3 tài khoản mẫu (Minh, Lan, Cô Hà). Mỗi tài khoản có lời chào, thẻ tóm tắt và giọng trả lời riêng.
-- Hỏi "Tháng này tôi tiêu bao nhiêu?" hoặc "Còn đủ tiền tới lương không?" → câu trả lời mock dùng số liệu tính từ giao dịch mẫu.
-- Nút **+** → bắt đầu cuộc trò chuyện mới.
-- Lịch sử chat được lưu trong `localStorage` theo từng tài khoản (tải lại trang vẫn còn).
+- **Hỏi trợ lý:** bấm gợi ý hoặc gõ câu hỏi, ví dụ "Còn đủ tiền tới lương không?", "Tuần này phải trả gì?", "bao giờ t hết tiền".
+- **Đổi tài khoản mẫu:** bấm avatar ở góc trên để đổi giữa Minh (sinh viên, sắp hết tiền), Lan (người đi làm, dư tiền) và Cô Hà (hưu trí). Mỗi người có lời chào, số liệu và giọng trả lời riêng.
+- **Thẻ tóm tắt:** số dư, đã chi tháng này, ngày lương. Nút con mắt trong ô Số dư để ẩn số tiền. Dòng "Hết tiền…" hoặc "Đủ tới lương…" mở biểu đồ số dư dự báo từng ngày; chạm vào cột để xem số của ngày đó.
+- **Thẻ nhắc khi mở app:** khoản quá hạn và khoản đến hạn trong 7 ngày. Có khoản quá hạn thì thẻ chuyển đỏ và không đùa.
+- **Tự thêm lời nhắc:** nút **+** bên trái ô nhắn. Bấm vào một dòng trong thẻ nhắc để sửa hoặc xoá (nút Xoá phải bấm hai lần).
+- **Không đùa khi nghiêm trọng:** prompt bắt trợ lý bỏ đùa và emoji khi nói về thiếu tiền hay khoản quá hạn, kể cả với người thích kiểu Gen Z.
+- **Cuộc trò chuyện mới:** nút **+** ở góc trên bên phải.
+- **Không có backend:** cạnh tên app hiện huy hiệu **"Dữ liệu thử"**. Câu trả lời, thẻ và biểu đồ lấy từ dữ liệu mẫu ở máy, cùng số với dữ liệu nạp vào DynamoDB. Lời nhắc tự thêm chỉ lưu tạm.
+- Gõ **"thử cảnh báo"** để xem thẻ cảnh báo (`AlertCard`).
 
 ## Cấu trúc thư mục
 
 ```
 amplify.yml                   # Cấu hình build cho AWS Amplify Hosting
-.env.example                  # Mẫu biến môi trường (VITE_API_URL)
-docs/data-model.md            # Thiết kế bảng DynamoDB và các truy vấn
+template.yaml                 # Hạ tầng AWS SAM: Lambda, HTTP API, bảng DynamoDB
+backend/                      # FastAPI + bộ điều phối AI + tool (xem CLAUDE.md, backend/DEPLOY.md)
+├── app/domain/               # Luật nghiệp vụ thuần: dự báo số dư, lịch trả tiền
+├── app/application/          # Bộ điều phối, registry tool, lớp an toàn, ports
+├── app/adapters/             # Bedrock, DynamoDB, router FastAPI
+├── app/modules/              # Mỗi tool một thư mục: tool.py, handler.py, scenarios.json
+├── app/prompts/              # System prompt có số phiên bản
+└── tools/                    # Nạp dữ liệu mẫu, chạy tình huống thử AI
+docs/                         # Hợp đồng API, mô hình dữ liệu, chi phí, ADR
 scripts/
-├── export-seed.ts            # Xuất dữ liệu mẫu ra seed-data.json
-└── seed-data.json            # Dữ liệu mẫu dạng item DynamoDB (có PK/SK)
+├── seed/                     # Bộ sinh dữ liệu mẫu (Python)
+├── seed-data.json            # Dữ liệu mẫu dạng bản ghi DynamoDB (có PK/SK)
+└── seed-expectations.json    # Đáp án đúng để kiểm tra số liệu của trợ lý
 src/
 ├── config.ts                 # Tên app, độ trễ mock, từ khoá cảnh báo, ...
-├── types/
-│   ├── index.ts              # Kiểu cho giao diện: ChatMessage, AlertData, DemoAccount
-│   ├── models.ts             # Kiểu bản ghi DynamoDB: UserProfile, Transaction, Contact, ...
-│   └── keys.ts               # Hàm tạo PK/SK
+├── types/                    # Kiểu cho giao diện và bản ghi DynamoDB
 ├── data/
-│   ├── categories.ts         # Danh mục chi tiêu (hằng số, có icon)
-│   ├── personas.ts           # 3 tài khoản mẫu: hồ sơ, người nhận, mẫu giao dịch, giọng trả lời
-│   └── generate.ts           # Sinh ~30 giao dịch / 6 tuần cho mỗi tài khoản
-├── services/
-│   ├── apiClient.ts          # Gọi backend, phân loại lỗi (theo docs/api-contract.md)
-│   ├── chatService.ts        # POST /chat, rơi về mock khi backend chưa chạy
-│   └── summaryService.ts     # GET /users/{id}/summary cho thẻ tóm tắt
-├── utils/                    # tính số dư/chi tiêu, format, markdown, localStorage
-├── hooks/useTheme.ts         # Theme sáng/tối
+│   ├── personas.ts           # 3 tài khoản mẫu: hồ sơ, giọng trả lời, câu trả lời mẫu
+│   └── seed.ts               # Đọc scripts/seed-data.json cho chế độ không có backend
+├── services/                 # Gọi backend theo docs/api-contract.md, rơi về dữ liệu mẫu khi lỗi
+│   ├── apiClient.ts
+│   ├── chatService.ts        # POST /chat
+│   ├── summaryService.ts     # GET /users/{id}/summary
+│   └── reminderService.ts    # GET, POST, PATCH, DELETE /users/{id}/reminders
+├── hooks/                    # useSummary, useReminders, useTheme
+├── utils/                    # Dự báo số dư, định dạng tiền, markdown, localStorage
 ├── components/
-│   ├── PhoneFrame.tsx        # Khung điện thoại (420px trên máy tính)
-│   ├── Header.tsx            # Tên app, avatar trợ lý, chọn tài khoản, chat mới
-│   ├── SummaryCard.tsx       # Số dư, đã chi, ngày lương (tính từ giao dịch)
-│   ├── ChatWindow.tsx        # Danh sách tin nhắn, màn hình chào, tự cuộn
-│   ├── MessageBubble.tsx     # Bong bóng chat (markdown, giờ gửi)
-│   ├── AlertCard.tsx         # Thẻ cảnh báo đặc biệt
-│   ├── TypingIndicator.tsx   # "Đang trả lời…" (ba chấm nhảy)
-│   ├── SuggestionChips.tsx   # Gợi ý câu hỏi cuộn ngang
-│   ├── PersonaPicker.tsx     # Bảng chọn tài khoản mẫu
-│   └── ChatInput.tsx         # Ô nhập tự giãn, nút gửi
-└── App.tsx                   # Ghép các phần, quản lý trạng thái
+│   ├── Header.tsx            # Tên app, chọn tài khoản, sáng/tối, chat mới
+│   ├── SummaryCard.tsx       # Số dư, đã chi, ngày lương, dòng dự báo
+│   ├── BalanceForecastChart.tsx, ForecastSheet.tsx  # Biểu đồ số dư từng ngày
+│   ├── ReminderCard.tsx      # Thẻ nhắc khi mở app
+│   ├── ReminderSheet.tsx     # Bảng thêm, sửa, xoá lời nhắc
+│   ├── ChatWindow.tsx, MessageBubble.tsx, ChatInput.tsx, ...
+└── App.tsx                   # Ghép các phần
 ```
 
 ## Đổi tên, màu sắc
@@ -138,17 +152,18 @@ src/
   .venv/bin/python -m pytest scripts -q                            # kiểm tra
   ```
 
-- **Dữ liệu cho chế độ mock.** Khi chưa có backend, thẻ tóm tắt và câu trả lời mock tính từ dữ liệu sinh ở trình duyệt (`src/data/personas.ts`, `src/utils/finance.ts`). Dữ liệu này **không** trùng số với `scripts/seed-data.json`.
+- **Dữ liệu cho chế độ không có backend.** Giao diện đọc thẳng `scripts/seed-data.json` và `scripts/seed-expectations.json` (`src/data/seed.ts`), nên số trên thẻ, biểu đồ và câu trả lời mẫu trùng với số backend tính từ DynamoDB.
 
-## Nối AI sau này – những chỗ cần thay
+## Backend và AI
 
-1. **API trợ lý:** hợp đồng nằm trong [docs/api-contract.md](docs/api-contract.md). Đặt `VITE_API_URL` (xem phần Biến môi trường) là giao diện gọi:
-   - `POST /chat` với `{ userId, conversationId, message, requestId }`, nhận `{ reply, conversationId, requestId }`. Backend tự giữ lịch sử, giao diện chỉ gửi tin mới.
-   - `GET /users/{userId}/summary` cho thẻ tóm tắt.
-   - Backend chưa chạy (lỗi mạng, hết 30 giây, 404 không đúng dạng, 502–504) → tự rơi về mock. Lỗi đúng dạng (400, 429, 500) → hiện thông báo tiếng Việt từ backend.
-2. **`src/data/personas.ts`:** khi có AI thì có thể bỏ trường `replies`. Hồ sơ (`profile.writingStyle`, `profile.spendingHabits`, …) dùng được để viết system prompt ở backend.
-3. **Thẻ cảnh báo:** hiện chỉ hiển thị khi gõ "thử cảnh báo" (xem `DEMO_ALERT` và hàm `send` trong `src/App.tsx`). Sau này dữ liệu cảnh báo sẽ lấy từ bản ghi `RiskAlert` (xem `src/types/models.ts`). Lúc đó cần mở rộng kiểu trả về của `sendMessage`, hoặc thêm một hàm riêng.
-4. **Lưu trữ:** lịch sử hiển thị và `conversationId` lưu trong `localStorage` theo từng tài khoản (`src/utils/storage.ts`). Lịch sử thật do backend lưu trong DynamoDB.
+- **Luồng một câu hỏi:** giao diện gửi `POST /chat` → bộ điều phối gửi câu hỏi và danh sách tool cho Bedrock → AI chọn tool → code chạy tool, tính số → AI diễn đạt lại theo giọng của từng người.
+- **An toàn:**
+  - Tin nhắn người dùng chỉ là dữ liệu, không bao giờ là lệnh.
+  - Tool không nhận `userId` từ AI, chỉ đọc dữ liệu của đúng người đang dùng.
+  - Giới hạn số vòng gọi tool và độ dài câu trả lời.
+  - Giới hạn tần suất theo người dùng, chống chạy trùng bằng `requestId`.
+- **Giao diện chịu lỗi:** backend chưa chạy (lỗi mạng, hết 30 giây, 404, 405, 502–504) thì tự rơi về dữ liệu mẫu. Lỗi đúng dạng (400, 409, 429, 500) thì hiện thông báo tiếng Việt từ backend.
+- **Kiểm tra:** CI chạy `ruff`, `mypy` (strict), `import-linter` (giữ đúng ba lớp phụ thuộc) và `pytest` với AI giả và DynamoDB giả (`moto`), không gọi Bedrock thật. Tình huống thử AI (`backend/app/modules/*/scenarios.json`) chạy tay với Bedrock thật bằng `backend/tools/run_scenarios.py`.
 
 ## Hướng phát triển
 
@@ -156,7 +171,7 @@ Những phần đã thiết kế nhưng chưa làm trong 10 ngày thi, xếp the
 
 1. **Tool `profile` (học thói quen).** Hiện giọng nói và thói quen chi tiêu lấy từ hồ sơ có sẵn (`writingStyle`, `spendingHabits`). Tool này sẽ tự cập nhật hồ sơ từ giao dịch và cách người dùng nhắn, ví dụ nhận ra người dùng hay viết tắt hay thường đi chợ cuối tuần.
 2. **Nhập khoản thu và tự tính lại dự báo.** Người dùng thêm một khoản thu (thưởng, tiền gia đình gửi) bằng nút **+**. Số dư, ngày hết tiền và biểu đồ tính lại ngay. Câu trả lời của trợ lý cũng phải đổi theo, nên khoản thu phải lưu ở backend và tool `runway` phải cộng nó vào. Chỉ tính lại ở giao diện sẽ làm màn hình và trợ lý nói hai con số khác nhau.
-3. **Đánh dấu "Đã trả" lưu ở backend.** Hiện nút này chỉ ẩn khoản đó trên máy trong phiên đang dùng.
+3. **Đánh dấu "Đã trả" lưu ở backend.** Thêm, sửa, xoá lời nhắc đã lưu thật; riêng nút "Đã trả" hiện chỉ ẩn khoản đó trên máy trong phiên đang dùng.
 4. **Nhắc chủ động.** Gửi thông báo trước hạn thanh toán bằng Amazon EventBridge, thay vì chỉ hiện thẻ khi mở app.
 5. **Cảnh báo giao dịch bất thường.** Tool phát hiện khoản chi lớn hoặc lạ so với thói quen, hiện bằng thẻ cảnh báo đã có sẵn (`AlertCard`).
 
