@@ -3,7 +3,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from app.domain.models import Cycle, RecurringExpense, Reminder, ReminderStatus
+from app.domain.models import (
+    Cycle,
+    RecurringExpense,
+    Reminder,
+    ReminderStatus,
+    Transaction,
+    TxType,
+)
 
 UPCOMING_DAYS = 7
 
@@ -52,6 +59,23 @@ def upcoming(
             DuePayment(e.recur_id, e.name, day, e.amount) for e in expense_list if is_due(e, day)
         )
     return result
+
+
+def due_today_unpaid(
+    expenses: Iterable[RecurringExpense],
+    reminders: Iterable[Reminder],
+    transactions: Iterable[Transaction],
+    today: date,
+) -> list[DuePayment]:
+    """Payments due today, without those paid today (a transaction) or marked done."""
+    settled = {
+        t.recur_id for t in transactions if t.type is TxType.EXPENSE and t.local_date == today
+    } | {r.recur_id for r in reminders if r.status is ReminderStatus.DONE and r.due_date == today}
+    return [
+        DuePayment(e.recur_id, e.name, today, e.amount)
+        for e in expenses
+        if is_due(e, today) and e.recur_id not in settled
+    ]
 
 
 def overdue(reminders: Iterable[Reminder], today: date) -> list[Reminder]:
