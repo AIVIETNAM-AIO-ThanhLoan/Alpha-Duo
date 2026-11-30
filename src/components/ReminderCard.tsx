@@ -30,7 +30,6 @@ export default function ReminderCard({ persona, reminders, paid, onPaid, onEdit 
   const hasOverdue = open.some((r) => r.status === 'overdue');
   const shown = expanded ? open : open.slice(0, VISIBLE_ROWS);
   const hidden = open.length - shown.length;
-  const hasLocal = open.some((r) => r.localOnly);
   const money = (n: number) => (persona.moneyUnit === 'đ' ? formatVND(n) : `${new Intl.NumberFormat('vi-VN').format(n)} đồng`);
 
   return (
@@ -85,12 +84,6 @@ export default function ReminderCard({ persona, reminders, paid, onPaid, onEdit 
               </li>
             ))}
           </ul>
-        )}
-
-        {hasLocal && (
-          <p className="border-t border-line px-3.5 py-2 text-[11px] text-ink-subtle">
-            Thay đổi của bạn chỉ lưu tạm trên máy, tải lại trang sẽ mất.
-          </p>
         )}
 
         {hidden > 0 && (

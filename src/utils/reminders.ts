@@ -11,8 +11,6 @@ export interface ReminderView extends SeedPayment {
   status: ReminderStatus;
   /** Số ngày từ hôm nay tới hạn; âm là đã quá hạn */
   daysLeft: number;
-  /** Người dùng thêm hoặc sửa khi chưa có backend: chỉ nằm trên máy trong phiên này */
-  localOnly?: boolean;
 }
 
 const DAY_MS = 86_400_000;
