@@ -165,6 +165,39 @@ src/
 - **Giao diện chịu lỗi:** backend chưa chạy (lỗi mạng, hết 30 giây, 404, 405, 502–504) thì tự rơi về dữ liệu mẫu. Lỗi đúng dạng (400, 409, 429, 500) thì hiện thông báo tiếng Việt từ backend.
 - **Kiểm tra:** CI chạy `ruff`, `mypy` (strict), `import-linter` (giữ đúng ba lớp phụ thuộc) và `pytest` với AI giả và DynamoDB giả (`moto`), không gọi Bedrock thật. Tình huống thử AI (`backend/app/modules/*/scenarios.json`) chạy tay với Bedrock thật bằng `backend/tools/run_scenarios.py`.
 
+## Thư viện và công cụ
+
+Chỉ dùng thư viện mã nguồn mở có giấy phép cho phép dùng thương mại (MIT, Apache-2.0, BSD).
+
+**Giao diện** (`package.json`)
+
+| Thư viện | Phiên bản | Giấy phép | Dùng để |
+|---|---|---|---|
+| React, React DOM | 18.3 | MIT | Dựng giao diện |
+| Vite, @vitejs/plugin-react | 5.4, 4.7 | MIT | Chạy thử và build |
+| TypeScript | 5.6 | Apache-2.0 | Kiểu dữ liệu |
+| Tailwind CSS, PostCSS, Autoprefixer | 3.4, 8.5, 10.7 | MIT | Giao diện, màu sáng/tối |
+
+**Backend** (`backend/pyproject.toml`)
+
+| Thư viện | Giấy phép | Dùng để |
+|---|---|---|
+| FastAPI, Pydantic, pydantic-settings | MIT | API, kiểm tra đầu vào, cấu hình |
+| Mangum | MIT | Chạy FastAPI trên AWS Lambda |
+| boto3 | Apache-2.0 | Gọi Amazon Bedrock và DynamoDB |
+| pytest, mypy, ruff, boto3-stubs | MIT | Test, kiểm tra kiểu, lint |
+| moto | Apache-2.0 | DynamoDB giả trong test |
+| import-linter | BSD-2-Clause | Giữ đúng ba lớp phụ thuộc |
+| httpx, uvicorn | BSD-3-Clause | Gọi API trong test, chạy backend ở máy |
+
+**Dịch vụ và công cụ AI**
+
+| Công cụ | Dùng để |
+|---|---|
+| **Amazon Bedrock, model Amazon Nova Pro** (dự phòng Nova Lite) | AI của trợ lý khi chạy thật: chọn tool và diễn đạt câu trả lời |
+| **Claude Code** (Anthropic) | Trợ lý lập trình khi làm bài: viết và review code, tài liệu, test. Mọi thay đổi đi qua Pull Request do nhóm gộp; backend chạy CI (ruff, mypy, import-linter, pytest) trước khi gộp |
+| AWS Amplify, Lambda, API Gateway, DynamoDB, CloudWatch | Hạ tầng chạy app (xem `template.yaml`) |
+
 ## Hướng phát triển
 
 Những phần đã thiết kế nhưng chưa làm trong 10 ngày thi, xếp theo thứ tự nên làm:
