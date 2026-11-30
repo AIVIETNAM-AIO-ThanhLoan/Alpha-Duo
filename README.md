@@ -8,7 +8,7 @@ Chatbot trợ lý tài chính cho người Việt, dạng app điện thoại. T
 |---|---|
 | Giao diện (`src/`) | Vite + React + TypeScript + Tailwind CSS, deploy trên **AWS Amplify Hosting** |
 | Backend (`backend/`) | Python 3.12 + FastAPI trên **AWS Lambda** (Mangum), hạ tầng viết bằng AWS SAM (`template.yaml`) |
-| AI | **Amazon Bedrock** (Amazon Nova) qua Converse API, có tool use |
+| AI | **Amazon Bedrock** (Amazon Nova Pro, dự phòng Nova Lite) qua Converse API, có tool use |
 | Dữ liệu | **Amazon DynamoDB**, một bảng `ViBan` ([docs/data-model.md](docs/data-model.md)) |
 
 **Tool đang chạy:** `runway` (dự báo bao giờ hết tiền, đủ tới lương không) và `recurring_expenses` (khoản cố định, sắp đến hạn, quá hạn). Lời nhắc người dùng tự thêm qua giao diện được lưu vào DynamoDB, nên trợ lý cũng đọc được.
@@ -195,7 +195,7 @@ Chỉ dùng thư viện mã nguồn mở có giấy phép cho phép dùng thươ
 | Công cụ | Dùng để |
 |---|---|
 | **Amazon Bedrock, model Amazon Nova Pro** (dự phòng Nova Lite) | AI của trợ lý khi chạy thật: chọn tool và diễn đạt câu trả lời |
-| **Claude Code** (Anthropic) | Trợ lý lập trình khi làm bài: viết và review code, tài liệu, test. Mọi thay đổi đi qua Pull Request do nhóm gộp; backend chạy CI (ruff, mypy, import-linter, pytest) trước khi gộp |
+| **Claude Code** (Anthropic) | Trợ lý lập trình khi làm bài: viết và review code, tài liệu, test. Mọi thay đổi đi qua Pull Request do nhóm gộp; backend chạy CI (ruff, mypy, import-linter, pytest) trước khi gộp. Claude không phải model chạy khi người dùng chat. |
 | AWS Amplify, Lambda, API Gateway, DynamoDB, CloudWatch | Hạ tầng chạy app (xem `template.yaml`) |
 
 ## Hướng phát triển
