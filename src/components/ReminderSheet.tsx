@@ -26,13 +26,14 @@ function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-function validate(name: string, amount: number, dueDate: string, earliest: string): string | null {
+/** `keep`: ngày cũ của khoản đang sửa, giữ nguyên được dù đã qua. */
+function validate(name: string, amount: number, dueDate: string, tomorrow: string, keep: string | null): string | null {
   if (!name.trim()) return 'Bạn đặt tên cho khoản này giúp mình nhé.';
   if (!amount) return 'Bạn nhập số tiền giúp mình nhé.';
   if (amount < AMOUNT_MIN) return `Số tiền tối thiểu là ${vnd.format(AMOUNT_MIN)}đ.`;
   if (amount > AMOUNT_MAX) return `Số tiền tối đa là ${vnd.format(AMOUNT_MAX)}đ.`;
   if (!dueDate) return 'Bạn chọn ngày đến hạn giúp mình nhé.';
-  if (dueDate < earliest) return 'Ngày đến hạn không được trước hôm nay.';
+  if (dueDate !== keep && dueDate < tomorrow) return 'Ngày đến hạn phải từ ngày mai trở đi.';
   return null;
 }
 
@@ -70,7 +71,10 @@ export default function ReminderSheet({ open, today, editing, onSave, onDelete, 
   if (!open) return null;
 
   // Khoản đã quá hạn vẫn sửa được tên, số tiền mà giữ ngày cũ
-  const earliest = editing && editing.dueDate < today ? editing.dueDate : today;
+  // Thẻ nhắc chỉ có khoản quá hạn và khoản từ ngày mai (giống backend), nên khoản mới phải từ ngày mai.
+  // Khoản đang sửa vẫn giữ được ngày cũ, kể cả đã quá hạn.
+  const tomorrow = addDays(today, 1);
+  const earliest = editing && editing.dueDate < tomorrow ? editing.dueDate : tomorrow;
   const title = editing ? 'Sửa lời nhắc' : 'Thêm lời nhắc';
 
   const remove = async () => {
@@ -92,7 +96,7 @@ export default function ReminderSheet({ open, today, editing, onSave, onDelete, 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    const problem = validate(name, amount, dueDate, earliest);
+    const problem = validate(name, amount, dueDate, tomorrow, editing?.dueDate ?? null);
     if (problem) {
       setError(problem);
       return;
@@ -155,6 +159,9 @@ export default function ReminderSheet({ open, today, editing, onSave, onDelete, 
           <label className="block text-[13px] font-semibold text-ink-muted">
             Ngày đến hạn
             <input type="date" value={dueDate} min={earliest} onChange={(e) => setDueDate(e.target.value)} className={field} />
+            <span className="mt-1 block text-[11px] font-normal text-ink-subtle">
+              Thẻ nhắc hiện các khoản tới hạn trong 7 ngày tới; khoản xa hơn sẽ hiện khi gần tới hạn.
+            </span>
           </label>
 
           {!editing && (
