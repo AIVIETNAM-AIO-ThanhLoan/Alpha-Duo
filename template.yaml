@@ -17,7 +17,7 @@ Parameters:
       cannot create roles, so its permissions live outside this template.
   BedrockModelId:
     Type: String
-    Default: apac.amazon.nova-lite-v1:0
+    Default: apac.amazon.nova-pro-v1:0
     Description: Model ID or inference profile ID passed to Converse (BEDROCK_MODEL_ID)
   BedrockRegion:
     Type: String
