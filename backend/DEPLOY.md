@@ -79,7 +79,7 @@ SAM hỏi tên stack (ví dụ `viban-backend`), region (`ap-southeast-1`), rồ
 | `AllowedOrigins` | `https://main.<id>.amplifyapp.com,http://localhost:5173` | Đúng địa chỉ giao diện, cách nhau bằng dấu phẩy, không có `/` cuối. **Không dùng `*`** (backend từ chối khi khởi động) |
 | `TableName` | `ViBan` (mặc định) | Đổi tên nếu muốn chạy song song một stack thử |
 | `ExecutionRoleArn` | `arn:aws:iam::<ACCOUNT_ID>:role/hackathon-bedrock-lambda` | Role có sẵn cho Lambda, không có mặc định. Lý do ở mục 3.2 |
-| `BedrockModelId` | `apac.amazon.nova-lite-v1:0` (mặc định) | Model mà role có sẵn được phép gọi (mục 3.1). Không ghi cứng trong code |
+| `BedrockModelId` | `apac.amazon.nova-pro-v1:0` (mặc định) | Nova Pro, model chạy thật. Dự phòng rẻ hơn: Nova Lite (mục 3.1). Không ghi cứng trong code |
 | `BedrockRegion` | `ap-southeast-1` (mặc định) | Region gọi Bedrock |
 | `BedrockMaxTokens` | `800` (mặc định) | Số token đầu ra tối đa mỗi lần gọi model |
 | `EnabledTools` | `runway,recurring_expenses` (mặc định) | Tên tool cách nhau bằng dấu phẩy |
@@ -97,16 +97,23 @@ Những lần sau (sau khi tải zip mới) chỉ cần `sam build --use-contain
 
 | Model / ID | Kết quả |
 |---|---|
-| `apac.amazon.nova-lite-v1:0` | **Đang dùng.** Role có sẵn (mục 3.2) chỉ cho gọi `amazon.nova-*` |
+| `apac.amazon.nova-pro-v1:0` (Nova Pro) | Model chạy thật, đang deploy. Theo docs/quan-ly-chi-phi.md của nhóm, Nova Pro cho kết quả chính xác hơn Nova Lite trong các lượt thử; tuy nhiên Nova Pro vẫn từng trả sai số ngày tới lương (2 trong 5 lần thử tay ngày 30/11, đọc nhầm ngày lương 05/12 thành 5 ngày), nên cần kiểm tra lại các câu hỏi về số liệu trước khi demo. |
+| `apac.amazon.nova-lite-v1:0` (Nova Lite) | **Dự phòng rẻ hơn.** Từng chép sai số tiền khi thử, chỉ dùng khi cần tiết kiệm hoặc Nova Pro không gọi được |
 | `global.anthropic.claude-sonnet-4-6` | Gọi thành công bằng user của bạn, nhưng role của Lambda **không có quyền Claude**, nên không dùng được trên bản deploy |
 | Claude Haiku 5.5, Claude Sonnet 5, Claude Sonnet 5.5 | Báo *not available for this account* |
 | Claude Haiku 4.5 | Thiếu quyền AWS Marketplace |
 | Claude Sonnet 4.5 | Ở trạng thái Legacy, không dùng |
 
+**Vì sao không dùng Claude:** Lambda chạy bằng role có sẵn `hackathon-bedrock-lambda`, role này chỉ cho gọi `amazon.nova-*`, và user deploy không có quyền tạo role khác (mục 3.2).
+
+**Chuyển sang Nova Lite khi cần:** chạy lệnh `sam deploy --parameter-overrides` ở mục 3.3 với `BedrockModelId=apac.amazon.nova-lite-v1:0`, không phải sửa code hay build lại. Quay về thì deploy lại với `apac.amazon.nova-pro-v1:0`.
+
+**Stack đã deploy từ trước** giữ giá trị `BedrockModelId` cũ: đổi mặc định trong `template.yaml` không tự đổi model của stack đó. Nếu `samconfig.toml` có ghi `BedrockModelId`, sửa luôn ở đó để lần `sam deploy` sau không quay lại model cũ.
+
 Code gọi Bedrock bằng Converse API, nên đổi model chỉ cần đổi `BedrockModelId`. Đã chỉnh để chạy được với Nova:
 - Schema tool gửi lên chỉ còn `type`, `properties`, `required` ở cấp ngoài cùng (Nova chỉ nhận ba khoá này). Tham số lạ vẫn bị Pydantic chặn trước khi chạy tool.
 - Không dùng `cachePoint` hay tham số riêng của Claude; chỉ gửi `system`, `messages`, `toolConfig`, `maxTokens`.
-- Prompt hệ thống viết và thử cho Claude. **Chạy lại bộ tình huống thử với Nova Lite trước khi demo** (mục 7, `tools.run_scenarios`), vì giọng và việc gọi tool có thể khác.
+- Giọng và việc gọi tool khác nhau giữa các model. **Khi đổi model hoặc prompt, chạy lại bộ tình huống thử với đúng model sẽ demo** (mục 7, `tools.run_scenarios`).
 
 ### 3.2. Vì sao dùng role có sẵn (`ExecutionRoleArn`)
 
@@ -116,9 +123,9 @@ Code gọi Bedrock bằng Converse API, nên đổi model chỉ cần đổi `Be
   - ghi log CloudWatch;
   - Bedrock chỉ cho model `amazon.nova-*`, **không có Claude**.
 - Hệ quả về an toàn: role rộng hơn mức app cần. Bản trước chỉ cho `GetItem`, `Query`, `PutItem`, `UpdateItem` trên đúng bảng `ViBan` và chỉ đúng model đã chọn; giờ quyền tối thiểu cho từng tool chỉ còn được đảm bảo **trong code**: mỗi tool chỉ nhận port chỉ đọc, gắn với một người dùng. Khi có quyền tạo role, nên quay lại khối `Policies` cũ (xem lịch sử `template.yaml`).
-- **Chưa kiểm chứng:** quyền `amazon.nova-*` của role có bao gồm inference profile `apac.amazon.nova-lite-v1:0` không (ARN của profile có dạng `arn:aws:bedrock:<region>:<ACCOUNT_ID>:inference-profile/apac.amazon.nova-lite-v1:0`). Sau khi deploy, thử `POST /chat` (mục 4):
+- App gọi Nova Pro qua inference profile `apac.amazon.nova-pro-v1:0` (ARN có dạng `arn:aws:bedrock:<region>:<ACCOUNT_ID>:inference-profile/apac.amazon.nova-pro-v1:0`). Sau mỗi lần deploy hoặc đổi model, thử `POST /chat` (mục 4):
   - Nếu log có `bedrock_error code=AccessDeniedException`, role chưa cho phép profile này.
-  - Khi đó thử deploy lại với `BedrockModelId=amazon.nova-lite-v1:0` (gọi thẳng foundation model), sau khi kiểm tra model có ở `ap-southeast-1`: `aws bedrock list-foundation-models --region ap-southeast-1 --by-provider amazon`.
+  - Khi đó thử deploy lại với `BedrockModelId=amazon.nova-pro-v1:0` (gọi thẳng foundation model), sau khi kiểm tra model có ở `ap-southeast-1`: `aws bedrock list-foundation-models --region ap-southeast-1 --by-provider amazon`.
   - Nếu vẫn bị từ chối, cần người quản trị tài khoản thêm quyền cho role.
 
 ### 3.3. Giá trị dùng cho dự án
@@ -128,7 +135,7 @@ Code gọi Bedrock bằng Converse API, nên đổi model chỉ cần đổi `Be
 | Tham số | Giá trị |
 |---|---|
 | `ExecutionRoleArn` | `arn:aws:iam::<ACCOUNT_ID>:role/hackathon-bedrock-lambda` |
-| `BedrockModelId` | `apac.amazon.nova-lite-v1:0` |
+| `BedrockModelId` | `apac.amazon.nova-pro-v1:0` (dự phòng: `apac.amazon.nova-lite-v1:0`) |
 | `BedrockRegion` | `ap-southeast-1` |
 | `DemoToday` | `2026-11-25` (khi dùng dữ liệu mẫu hiện tại) |
 
@@ -137,7 +144,7 @@ Deploy lại mà không qua `--guided` (giữ nguyên các tham số khác trong
 ```bash
 sam deploy --parameter-overrides \
   ExecutionRoleArn=arn:aws:iam::<ACCOUNT_ID>:role/hackathon-bedrock-lambda \
-  BedrockModelId=apac.amazon.nova-lite-v1:0 \
+  BedrockModelId=apac.amazon.nova-pro-v1:0 \
   BedrockRegion=ap-southeast-1 \
   DemoToday=2026-11-25
 ```
@@ -232,7 +239,7 @@ sam delete --stack-name viban-backend
 ## 7. Chi phí (ngân sách 20$)
 
 - **AWS Budgets**: đặt ngân sách tháng với cảnh báo email ở 10$ và 15$ trước khi deploy lần đầu.
-- **Tiền chủ yếu nằm ở Bedrock.** Nova Lite rẻ hơn nhiều so với các model Claude đã thử; tra giá hiện tại trên trang giá Bedrock và dùng đúng giá đó cho `tools.run_scenarios`. Các lớp đã giới hạn trong code: 10 tin/phút và 200 tin/ngày mỗi người, tối đa 3 vòng gọi tool mỗi tin, `BedrockMaxTokens` = 800, hạn chót 22 giây mỗi yêu cầu, API Gateway 5 yêu cầu/giây. Muốn chặt hơn thì giảm `BedrockMaxTokens` hoặc tắt bớt tool qua `EnabledTools`.
+- **Tiền chủ yếu nằm ở Bedrock.** Nova Pro (model chạy thật) đắt hơn Nova Lite (dự phòng); tra giá hiện tại của model đang deploy trên trang giá Bedrock và dùng đúng giá đó cho `tools.run_scenarios`. Các lớp đã giới hạn trong code: 10 tin/phút và 200 tin/ngày mỗi người, tối đa 3 vòng gọi tool mỗi tin, `BedrockMaxTokens` = 800, hạn chót 22 giây mỗi yêu cầu, API Gateway 5 yêu cầu/giây. Muốn chặt hơn thì giảm `BedrockMaxTokens` hoặc tắt bớt tool qua `EnabledTools`.
 - Hạn mức (quota) Bedrock của tài khoản xem trong **Service Quotas**; giảm quota không phải lúc nào cũng làm được, nên dựa vào Budgets và các giới hạn trên.
 - **Scenario runner** (`python -m tools.run_scenarios`) gọi Bedrock thật:
   - Mặc định chỉ chạy thử, không gửi gì. Chỉ gửi khi có `--spend`.
