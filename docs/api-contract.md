@@ -136,7 +136,7 @@ Dùng cùng hàm với tool `recurring_expenses`, để thẻ nhắc và câu tr
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
 | `overdue` | list | Lời nhắc chưa trả (`REMIND` có `status = pending`) với `dueDate` trước hôm nay, cũ nhất trước |
-| `upcoming` | list | Khoản cố định (`RECUR`) đến hạn từ ngày mai tới hết 7 ngày, theo ngày |
+| `upcoming` | list | Khoản cố định (`RECUR`) đến hạn từ hôm nay tới hết 7 ngày sau, theo ngày. Khoản đến hạn hôm nay chỉ có khi chưa trả; phần hôm nay chỉ có ở thẻ, `upcoming` của tool `recurring_expenses` vẫn tính từ ngày mai |
 | `recurId`, `name`, `dueDate`, `amount` | string, string, date, int | Mỗi phần tử của `overdue` và `upcoming` có cùng dạng này. `amount` tính bằng đồng |
 | `upcomingTotal` | int | Tổng `amount` của `upcoming` (đồng); giao diện không phải tự cộng |
 | `asOf` | datetime | Thời điểm tính |
