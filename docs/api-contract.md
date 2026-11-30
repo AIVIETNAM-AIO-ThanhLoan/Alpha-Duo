@@ -22,7 +22,7 @@
 
 **CORS**
 - Chỉ cho phép đúng địa chỉ giao diện, đọc từ biến môi trường của backend: địa chỉ Amplify, và `http://localhost:5173` khi chạy ở máy.
-- Phương thức `GET`, `POST`, `OPTIONS`. Header `Content-Type`.
+- Phương thức `GET`, `POST`, `PATCH`, `DELETE`, `OPTIONS`. Header `Content-Type`.
 - Không dùng `*`.
 
 **Thời gian chờ**
@@ -86,6 +86,15 @@ Mọi số liệu do code backend tính (cùng nguồn với tool `runway`), đ�
   "payday": 5,
   "nextPayday": "2026-12-05",
   "daysToPayday": 10,
+  "brokeDate": "2026-11-29",
+  "shortfallAtPayday": -2406071,
+  "points": [
+    { "date": "2026-11-25", "balance": 272499, "dueItems": [] },
+    { "date": "2026-11-26", "balance": 194642, "dueItems": [] },
+    { "date": "2026-11-30", "balance": -216786, "dueItems": [{ "name": "Xăng xe", "amount": 100000 }] },
+    "…",
+    { "date": "2026-12-05", "balance": -2406071, "dueItems": [] }
+  ],
   "asOf": "2026-11-25T09:30:00+07:00"
 }
 ```
@@ -97,7 +106,12 @@ Mọi số liệu do code backend tính (cùng nguồn với tool `runway`), đ�
 | `payday` | int | Ngày nhận lương trong tháng (1–31) |
 | `nextPayday` | date | Ngày lương kế tiếp, sau hôm nay |
 | `daysToPayday` | int | Số ngày từ hôm nay tới `nextPayday` |
+| `brokeDate` | date hoặc `null` | Ngày số dư dự báo xuống dưới 0 lần đầu; `null` nếu đủ tới lương. Cùng giá trị `brokeDate` của tool `runway` |
+| `shortfallAtPayday` | int | Số dư cuối ngày lương, trước khi nhận lương (đồng); âm là thiếu |
+| `points` | list | Số dư dự báo cuối mỗi ngày, từ hôm nay (số dư hiện tại) tới hết ngày lương, cho biểu đồ. Mỗi phần tử: `date`, `balance` (đồng, âm là thiếu), `dueItems` (khoản cố định trừ trong ngày: `name`, `amount`). Có `daysToPayday + 1` phần tử |
 | `asOf` | datetime | Thời điểm tính |
+
+Giao diện gọi lại endpoint này sau mỗi lần thêm, sửa, xoá lời nhắc thành công, nên biểu đồ luôn khớp với câu trả lời của trợ lý.
 
 ## 3b. `GET /users/{userId}/reminders`: thẻ nhắc khi mở app (chỉ đọc)
 
