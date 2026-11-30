@@ -22,7 +22,7 @@ Nhóm thử giọng có chấm điểm trước khi chọn model (bộ thử: 3 
 | Model | Kết quả | Ghi chú |
 |---|---|---|
 | Amazon Nova Lite | 2–3/11 | Rẻ nhất, nhưng chép sai số tiền |
-| **Amazon Nova Pro** | Lan 10/11, Cô Hà 7/10, Minh 7/11 | Không sai số lần nào, **được chọn** |
+| **Amazon Nova Pro** | Lan 10/11, Cô Hà 7/10, Minh 7/11 | Chính xác hơn Nova Lite; từng đọc nhầm số ngày tới lương (2/5 lần thử tay 30/11), đã giảm bằng nhãn câu dựng sẵn trong tool `runway` (5/5 và 3/3 lần thử sau khi sửa). **Được chọn** |
 
 Lý do: số tiền sai là lỗi nghiêm trọng với trợ lý tài chính. Nova Pro đắt hơn nhưng mỗi câu vẫn chỉ vài trăm đồng. Không dùng model lớn hơn vì không cần cho bài toán này.
 
