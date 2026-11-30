@@ -27,13 +27,13 @@ function addDays(day: string, n: number): string {
 }
 
 /** `keep`: ngày cũ của khoản đang sửa, giữ nguyên được dù đã qua. */
-function validate(name: string, amount: number, dueDate: string, tomorrow: string, keep: string | null): string | null {
+function validate(name: string, amount: number, dueDate: string, today: string, keep: string | null): string | null {
   if (!name.trim()) return 'Bạn đặt tên cho khoản này giúp mình nhé.';
   if (!amount) return 'Bạn nhập số tiền giúp mình nhé.';
   if (amount < AMOUNT_MIN) return `Số tiền tối thiểu là ${vnd.format(AMOUNT_MIN)}đ.`;
   if (amount > AMOUNT_MAX) return `Số tiền tối đa là ${vnd.format(AMOUNT_MAX)}đ.`;
   if (!dueDate) return 'Bạn chọn ngày đến hạn giúp mình nhé.';
-  if (dueDate !== keep && dueDate < tomorrow) return 'Ngày đến hạn phải từ ngày mai trở đi.';
+  if (dueDate !== keep && dueDate < today) return 'Ngày đến hạn không được trước hôm nay.';
   return null;
 }
 
@@ -71,10 +71,7 @@ export default function ReminderSheet({ open, today, editing, onSave, onDelete, 
   if (!open) return null;
 
   // Khoản đã quá hạn vẫn sửa được tên, số tiền mà giữ ngày cũ
-  // Thẻ nhắc chỉ có khoản quá hạn và khoản từ ngày mai (giống backend), nên khoản mới phải từ ngày mai.
-  // Khoản đang sửa vẫn giữ được ngày cũ, kể cả đã quá hạn.
-  const tomorrow = addDays(today, 1);
-  const earliest = editing && editing.dueDate < tomorrow ? editing.dueDate : tomorrow;
+  const earliest = editing && editing.dueDate < today ? editing.dueDate : today;
   const title = editing ? 'Sửa lời nhắc' : 'Thêm lời nhắc';
 
   const remove = async () => {
@@ -96,7 +93,7 @@ export default function ReminderSheet({ open, today, editing, onSave, onDelete, 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    const problem = validate(name, amount, dueDate, tomorrow, editing?.dueDate ?? null);
+    const problem = validate(name, amount, dueDate, today, editing?.dueDate ?? null);
     if (problem) {
       setError(problem);
       return;
