@@ -6,6 +6,8 @@ interface Props {
   forecast: BalanceForecast;
   /** Ngày dữ liệu được tính (YYYY-MM-DD) */
   asOf: string;
+  /** Số liệu tính từ dữ liệu mẫu ở máy, không phải từ backend */
+  sample: boolean;
 }
 
 const W = 320;
@@ -38,7 +40,7 @@ function dayLabel(p: ForecastPoint, index: number): string {
  * Cột trên đường 0 là còn tiền, dưới đường 0 là đã âm; chấm dưới cột là ngày trả khoản cố định.
  * Chạm hoặc rê chuột vào cột để xem số của ngày đó.
  */
-export default function BalanceForecastChart({ forecast, asOf }: Props) {
+export default function BalanceForecastChart({ forecast, asOf, sample }: Props) {
   const { points, runOutDate } = forecast;
   const [active, setActive] = useState<number | null>(null);
 
@@ -154,7 +156,7 @@ export default function BalanceForecastChart({ forecast, asOf }: Props) {
 
       <figcaption className="mt-1.5 flex items-baseline justify-between gap-2 px-0.5">
         <span className={`text-[12px] font-semibold ${runOutDate ? 'text-warn-600 dark:text-orange-300' : 'text-ink'}`}>{summary}</span>
-        <span className="shrink-0 text-[10px] text-ink-subtle">Dữ liệu mẫu tới {shortDate(asOf)}</span>
+        <span className="shrink-0 text-[10px] text-ink-subtle">{sample ? 'Dữ liệu mẫu tới' : 'Tính tới'} {shortDate(asOf)}</span>
       </figcaption>
 
       <table className="sr-only">

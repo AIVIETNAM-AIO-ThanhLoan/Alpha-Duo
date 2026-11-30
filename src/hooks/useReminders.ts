@@ -18,8 +18,11 @@ function put(state: RemindersState, replaceKey: string | null, item: SeedPayment
   return { ...state, items: [...rest, view].sort((a, b) => a.daysLeft - b.daysLeft) };
 }
 
-/** Thẻ nhắc khi mở app và bảng thêm/sửa/xoá lời nhắc của một tài khoản. */
-export function useReminders(userId: string) {
+/**
+ * Thẻ nhắc khi mở app và bảng thêm/sửa/xoá lời nhắc của một tài khoản.
+ * `onChanged` chạy sau mỗi lần thêm, sửa, xoá thành công (để tải lại số dư dự báo).
+ */
+export function useReminders(userId: string, onChanged: () => void) {
   const [reminders, setReminders] = useState<RemindersState | null>(null);
   /** "Đã trả" chỉ ẩn trên máy trong phiên này: backend chưa có chức năng ghi trạng thái nhắc. */
   const [paid, setPaid] = useState<ReadonlySet<string>>(new Set());
@@ -50,8 +53,9 @@ export function useReminders(userId: string) {
         : await createReminder(userId, input, requestId);
       setReminders((r) => r && put(r, editing?.key ?? null, item));
       setSheet(null);
+      onChanged();
     },
-    [userId, editing],
+    [userId, editing, onChanged],
   );
 
   const remove = useCallback(
@@ -60,8 +64,9 @@ export function useReminders(userId: string) {
       await deleteReminder(userId, editing.recurId, requestId);
       setReminders((r) => r && { ...r, items: r.items.filter((x) => x.key !== editing.key) });
       setSheet(null);
+      onChanged();
     },
-    [userId, editing],
+    [userId, editing, onChanged],
   );
 
   return {

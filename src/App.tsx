@@ -64,7 +64,8 @@ export default function App() {
   // Thẻ tóm tắt tải lại khi đổi tài khoản hoặc bắt đầu cuộc trò chuyện mới
   const [summaryVersion, setSummaryVersion] = useState(0);
   const { summary, loading: summaryLoading } = useSummary(personaId, summaryVersion, setDataSource);
-  const reminders = useReminders(personaId);
+  const reloadSummary = useCallback(() => setSummaryVersion((v) => v + 1), []);
+  const reminders = useReminders(personaId, reloadSummary);
 
   const send = useCallback(
     async (text: string) => {
@@ -118,7 +119,7 @@ export default function App() {
   return (
     <PhoneFrame>
       <Header persona={persona} isTyping={isTyping} dataSource={dataSource} theme={theme} onToggleTheme={toggleTheme} onOpenPersonaPicker={() => setPickerOpen(true)} onNewChat={() => resetChat(personaId)} />
-      <SummaryCard key={persona.userId} persona={persona} summary={summary} loading={summaryLoading} showForecast={dataSource !== 'api'} />
+      <SummaryCard key={persona.userId} persona={persona} summary={summary} loading={summaryLoading} fromApi={dataSource === 'api'} />
       <ChatWindow
         persona={persona}
         messages={messages}

@@ -7,11 +7,13 @@ interface Props {
   open: boolean;
   forecast: BalanceForecast;
   asOf: string;
+  /** Số liệu tính từ dữ liệu mẫu ở máy, không phải từ backend */
+  sample: boolean;
   onClose: () => void;
 }
 
 /** Bảng trượt từ dưới lên, hiện biểu đồ số dư dự báo đầy đủ. */
-export default function ForecastSheet({ open, forecast, asOf, onClose }: Props) {
+export default function ForecastSheet({ open, forecast, asOf, sample, onClose }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -36,7 +38,7 @@ export default function ForecastSheet({ open, forecast, asOf, onClose }: Props) 
             <CloseIcon width={18} height={18} />
           </button>
         </div>
-        <BalanceForecastChart forecast={forecast} asOf={asOf} />
+        <BalanceForecastChart forecast={forecast} asOf={asOf} sample={sample} />
       </div>
     </div>
   );
