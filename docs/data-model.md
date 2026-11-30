@@ -99,6 +99,33 @@ Khoản phải chi đều đặn: tiền trọ, điện nước, gym, đi chợ 
 | category | string | Mã danh mục |
 | active | boolean | `false` thì bỏ qua khi dự báo và nhắc |
 
+#### Bổ sung khi ghi lời nhắc qua API
+
+`POST`, `PATCH`, `DELETE /users/{userId}/reminders` (hợp đồng API mục 3c) ghi vào chính các bản ghi `RECUR`. Ngoài bảng trên, bản ghi có thể có thêm các giá trị và thuộc tính sau. Dữ liệu mẫu chưa dùng phần này, trừ `active = true`.
+
+| Thuộc tính | Kiểu | Ghi chú |
+|---|---|---|
+| recurId | string | Bản ghi do `POST` tạo có mã `u-<requestId>` và `category = other` |
+| cycle | string | Thêm giá trị `once`: trả một lần. `POST` có `repeat = none` tạo `once`, `repeat = monthly` tạo `monthly` |
+| dueDate | string? | Ngày đến hạn `YYYY-MM-DD`. Bắt buộc khi `cycle = once`, khi đó không có `dueDay` và `dueWeekday` |
+| startsOn | string? | `YYYY-MM-DD`, chỉ ghi cho `monthly` và `weekly`: kỳ trước ngày này không tính, `REMIND` quá hạn trước ngày này cũng bỏ qua. Ghi khi `POST` tạo khoản hàng tháng, hoặc khi `PATCH` dời sang ngày khác |
+| active | boolean | `POST` ghi `true`, `DELETE` ghi `false`. Khi đọc, thiếu thuộc tính này được coi là `true` |
+| deletedBy | string? | `requestId` của lần `DELETE` đã xoá. Nhờ vậy chạy lại đúng yêu cầu đó vẫn thành công, yêu cầu xoá khác nhận `404` |
+| expiresAt | number? | Giây Unix, thuộc tính TTL của bảng: thời điểm xoá mềm cộng 30 ngày. Chỉ ghi khi xoá bản ghi có mã bắt đầu bằng `u-` |
+
+- **Xoá là xoá mềm** (`active = false`, kèm `expiresAt` nếu mã bắt đầu bằng `u-`), không xoá vật lý ngay: API không gọi `DeleteItem`, DynamoDB tự dọn sau khi `expiresAt` qua. Bản ghi khác (ví dụ dữ liệu mẫu) không có `expiresAt` và được giữ lại, vì nếu mất bản ghi thì `REMIND` quá hạn của nó sẽ hiện lại.
+- **Không ghi đè nhầm:** tạo dùng điều kiện `attribute_not_exists(SK)`. Sửa dùng điều kiện bản ghi tồn tại và còn hoạt động, chỉ ghi thuộc tính thay đổi. Xoá chỉ chạy khi bản ghi tồn tại và còn hoạt động, hoặc đã bị chính `requestId` đó xoá.
+- **Khoản quá hạn:** gồm cả `once` còn hoạt động có `dueDate` trước hôm nay. Với `REMIND`, tên và số tiền lấy từ `RECUR` hiện tại; `RECUR` đã xoá thì bỏ qua.
+
+**Giới hạn dữ liệu khi ghi qua API**
+
+| Mục | Giới hạn | Kiểm tra ở đâu |
+|---|---|---|
+| Số bản ghi `RECUR` đang hoạt động | Tối đa 50 mỗi người, tính cả khoản có sẵn. Chỉ kiểm tra khi `POST` | Đếm rồi mới ghi, không khoá: hai `POST` cùng lúc có thể vượt 50 |
+| `amount` | Số nguyên từ 1 đến 1.000.000.000 đồng | Lớp API |
+| `dueDate` | Từ hôm nay đến hôm nay cộng 1.830 ngày (5 × 366, khoảng 5 năm). `PATCH` được giữ ngày đang hiện trên thẻ, kể cả đã quá hạn | `domain/recurring.py` |
+| `name` | 1–60 ký tự sau khi cắt khoảng trắng hai đầu, không có ký tự điều khiển. **Chữ người dùng gõ**: chỉ coi là dữ liệu | Lớp API |
+
 ### 2.3. Nhắc thanh toán (`REMIND`)
 
 Một lần đến hạn cụ thể của một khoản cố định. Dữ liệu mẫu có nhắc cho 14 ngày tới, và 1 nhắc quá hạn của Minh (wifi).
@@ -154,6 +181,44 @@ Một lần đến hạn cụ thể của một khoản cố định. Dữ liệ
 > **Lưu ý cho adapter:** SK tin nhắn dùng `createdAt`. Dữ liệu mẫu ghi tới **giây**, các tin cách nhau 2 phút. Khi backend ghi thật, tin của người dùng và câu trả lời có thể rơi vào cùng một giây, và `PutItem` sẽ **đè** tin trước.
 >
 > **Đề xuất:** backend ghi `createdAt` tới mili giây, ví dụ `2026-11-27T09:30:00.123+07:00`, và đảm bảo câu trả lời có thời điểm muộn hơn tin hỏi. Dữ liệu mẫu cũ (ghi tới giây) vẫn sắp đúng thứ tự.
+
+### 2.6. Chống chạy trùng (`REQ`)
+
+`entityType = REQ`, `PK = USER#<userId>`. Không có trong dữ liệu mẫu. Với thao tác ghi lời nhắc, tên thao tác nằm trong `SK`:
+
+| Thao tác | SK |
+|---|---|
+| `POST /chat` | `REQ#<requestId>` |
+| `POST /users/{userId}/reminders` | `REQ#<requestId>#create` (không có `recurId`) |
+| `PATCH /users/{userId}/reminders/{recurId}` | `REQ#<requestId>#update#<recurId>` |
+| `DELETE /users/{userId}/reminders/{recurId}` | `REQ#<requestId>#delete#<recurId>` |
+
+Vì vậy lưu rồi xoá bằng cùng một `requestId` là hai bản ghi khác nhau.
+
+| Thuộc tính | Kiểu | Ghi chú |
+|---|---|---|
+| status | string | `pending` (đang xử lý), `done` (xong), `failed` (lỗi, được chạy lại) |
+| result | string? | Chỉ với thao tác ghi lời nhắc, khi `done`. Tạo và sửa: chuỗi JSON `[recurId, name, dueDate, amount]`. Xoá: `recurId` |
+| reply, conversationId | string? | Chỉ với `POST /chat`, khi `done` |
+| expiresAt | number | Giây Unix, thuộc tính TTL: lúc nhận yêu cầu cộng 10 phút |
+
+- DynamoDB có thể dọn muộn, nên code tự so `expiresAt` khi ghi: bản ghi đã hết hạn hoặc `failed` thì được nhận lại.
+- Với lời nhắc, hồ sơ người dùng được kiểm tra trước: `userId` không tồn tại thì không để lại bản ghi `REQ` nào.
+
+### 2.7. Bộ đếm giới hạn tần suất ghi lời nhắc (`RATE#REMINDERS#`)
+
+`entityType = RATE`, `PK = USER#<userId>`. Đếm riêng với `POST /chat` (chat dùng `RATE#MIN#` và `RATE#DAY#`). `POST`, `PATCH`, `DELETE` lời nhắc dùng chung một bộ đếm. Cửa sổ cố định theo đồng hồ giờ Việt Nam.
+
+| Cửa sổ | SK | Giới hạn | `expiresAt` (giây Unix, TTL) |
+|---|---|---|---|
+| Phút | `RATE#REMINDERS#MIN#<YYYY-MM-DDTHH:MM>` | 10 lần | Đầu phút kế tiếp cộng 1 phút |
+| Ngày | `RATE#REMINDERS#DAY#<YYYY-MM-DD>` | 200 lần | 0h hôm sau cộng 1 ngày |
+
+- Thuộc tính: `hits` (số lần đã tính) và `expiresAt`. Tăng bằng một `UpdateItem` có điều kiện `hits` chưa tới giới hạn, nên yêu cầu bị từ chối không làm tăng bộ đếm đã đầy.
+- Kiểm tra phút trước, ngày sau: bị từ chối vì trần phút thì không trừ vào trần ngày.
+- TTL chỉ để dọn bản ghi cũ. Giới hạn tự mới lại vì khoá của phút hoặc ngày kế tiếp khác đi, không phụ thuộc lúc DynamoDB dọn.
+- Gửi lại một `requestId` đã có kết quả không bị đếm. Yêu cầu đã qua bước kiểm tra đầu vào rồi mới lỗi (ví dụ `404 REMINDER_NOT_FOUND`, quá 50 khoản, ngày trước hôm nay) vẫn bị đếm. `404 USER_NOT_FOUND` thì không.
+- Ngày và phút ở đây theo giờ thật, không theo `DEMO_TODAY`.
 
 ## 3. Các truy vấn chính
 
