@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 from collections.abc import Mapping, Sequence
@@ -17,7 +18,10 @@ from app.application.tools import BoundTool, ToolContext, ToolResult
 logger = logging.getLogger(__name__)
 
 MAX_TOOL_ROUNDS = 3
+MAX_TOOL_RUNS = 4
 MAX_REPLY_CHARS = 2000
+# Converse needs a result for every tool call, so a refused one gets this instead.
+_RUN_LIMIT_ERROR = "Tool limit reached for this message. Answer with the results you already have."
 FALLBACK_REPLY = "Mình chưa lấy được số liệu lúc này, bạn thử lại sau ít phút nhé."
 
 
@@ -54,6 +58,40 @@ def _visible_reply(text: str) -> str:
     return text if len(text) <= MAX_REPLY_CHARS else text[: MAX_REPLY_CHARS - 1] + "…"
 
 
+class _ToolRunner:
+    """Runs the tools of one user message: repeats reuse the result, real runs are capped.
+
+    Failed runs are not remembered, so the model can still retry them (within the cap).
+    """
+
+    def __init__(self, tools: Mapping[str, BoundTool], ctx: ToolContext) -> None:
+        self._tools = tools
+        self._ctx = ctx
+        self._done: dict[tuple[str, str], ToolResult] = {}
+        self._runs = 0
+
+    async def _result(self, call: ToolCall) -> ToolResult:
+        tool = self._tools.get(call.name)
+        if tool is None:
+            return ToolResult(False, {"error": f"Unknown tool: {call.name}"})
+        key = (tool.name, json.dumps(call.arguments, sort_keys=True, default=str))
+        if key in self._done:
+            logger.info("tool_call_reused name=%s", tool.name)
+            return self._done[key]
+        if self._runs >= MAX_TOOL_RUNS:
+            logger.warning("tool_run_limit reached name=%s runs=%d", tool.name, self._runs)
+            return ToolResult(False, {"error": _RUN_LIMIT_ERROR})
+        self._runs += 1
+        result = await tool.invoke(self._ctx, call.arguments)
+        if result.ok:
+            self._done[key] = result
+        return result
+
+    async def run(self, call: ToolCall) -> ToolReturn:
+        result = await self._result(call)
+        return ToolReturn(call.call_id, result.ok, result.content)
+
+
 class Orchestrator:
     """Runs the model/tool loop. Which tool runs, and with what data, is decided here."""
 
@@ -68,15 +106,6 @@ class Orchestrator:
         self._specs = [ToolSpec(t.name, t.description, t.input_schema) for t in tools.values()]
         self._max_rounds = max_tool_rounds
 
-    async def _run(self, ctx: ToolContext, call: ToolCall) -> ToolReturn:
-        tool = self._tools.get(call.name)
-        result = (
-            await tool.invoke(ctx, call.arguments)
-            if tool
-            else ToolResult(False, {"error": f"Unknown tool: {call.name}"})
-        )
-        return ToolReturn(call.call_id, result.ok, result.content)
-
     async def answer(
         self, ctx: ToolContext, system: Sequence[str], history: Sequence[Turn], message: str
     ) -> Answer:
@@ -85,6 +114,7 @@ class Orchestrator:
         The user's message only ever travels as a user turn, never inside `system`.
         """
         turns = [*history, Turn("user", (Text(message),))]
+        runner = _ToolRunner(self._tools, ctx)
         called: list[str] = []
         tokens_in = tokens_out = 0
         for round_no in range(1, self._max_rounds + 1):
@@ -103,7 +133,7 @@ class Orchestrator:
                 text = "".join(b.text for b in reply.blocks if isinstance(b, Text))
                 return Answer(_visible_reply(text), tuple(called), tokens_in, tokens_out)
             turns.append(Turn("assistant", reply.blocks))
-            returns = [await self._run(ctx, call) for call in calls]
+            returns = [await runner.run(call) for call in calls]
             called.extend(call.name for call in calls)
             turns.append(Turn("user", tuple(returns)))
         logger.warning("tool_round_limit reached rounds=%d", self._max_rounds)
