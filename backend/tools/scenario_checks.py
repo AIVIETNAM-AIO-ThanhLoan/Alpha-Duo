@@ -60,7 +60,12 @@ def check(scenario: Json, answer: str, tools_called: Sequence[str], users: Json)
     if auto.get("noToolsCalled") and tools_called:
         failures.append(f"no tool expected, got {list(tools_called)}")
     for key in auto.get("valuesFromSeed", []):
-        failures += [f"missing {key}: {v}" for v in seed_values(user, key) if v not in answer]
+        failures += [
+            f"missing {key}: {v}"
+            for v in seed_values(user, key)
+            # Names like "Xăng xe" may be written "xăng xe"; casefold leaves money and dates as is.
+            if v.casefold() not in answer.casefold()
+        ]
     # Words are matched ignoring case ("thuốc huyết áp" says "Thuốc huyết áp"); money and
     # dates above stay exact.
     folded = answer.casefold()

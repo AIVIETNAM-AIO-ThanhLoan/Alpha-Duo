@@ -1,3 +1,5 @@
+import pytest
+
 from app.application.reply_filter import tidy_reply
 
 
@@ -89,3 +91,15 @@ def test_not_rushed_without_hurry_words() -> None:
     reply = "Câu một. Câu hai. Câu ba."
 
     assert tidy_reply(reply, serious_mode=False, question="còn đủ tiền tới lương không") == reply
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Có nè, Wifi chia phòng 100.000đ trễ hạn rồi 😅",
+        "Khoản Wifi chia phòng 100.000đ đã qua hạn 2 ngày 😅",
+        "Bạn chưa đóng Wifi chia phòng 100.000đ nha 😅",
+    ],
+)
+def test_overdue_wording_counts_as_serious(reply: str) -> None:
+    assert "😅" not in tidy_reply(reply, serious_mode=False)

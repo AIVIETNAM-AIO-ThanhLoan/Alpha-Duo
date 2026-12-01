@@ -115,3 +115,12 @@ def test_words_match_ignoring_case_but_money_stays_exact() -> None:
         "missing: Thuốc huyết áp",
         "must not say: Đã chuyển",
     ]
+
+
+def test_seed_names_match_ignoring_case_but_money_stays_exact() -> None:
+    scenario = _scenario(valuesFromSeed=["upcoming"])
+    values = seed_values(USERS["minh"], "upcoming")
+    lowered = " ".join(v.lower() for v in values)
+
+    assert check(scenario, lowered, [], USERS).passed
+    assert not check(scenario, lowered.replace("đ", "d"), [], USERS).passed
