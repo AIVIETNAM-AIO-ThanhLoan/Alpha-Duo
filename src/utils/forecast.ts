@@ -79,3 +79,32 @@ export function describeForecast(f: BalanceForecast): { text: string; short: str
     danger: false,
   };
 }
+
+export interface SpendingAllowance {
+  /** Khoản cố định từ ngày mai tới hết ngày lương (đồng) */
+  fixedBeforePayday: number;
+  /** Mỗi ngày tiêu tối đa bao nhiêu để không hết tiền trước lương (đồng, làm tròn xuống); 0 nếu không đủ */
+  safeDailySpend: number;
+  /** Không tiêu gì vẫn thiếu bao nhiêu tới lương (đồng); 0 nếu đủ */
+  shortEvenIfNoSpending: number;
+}
+
+/** Cùng công thức với backend (domain/forecast.py): (số dư − khoản cố định tới lương) ÷ số ngày tới lương. */
+export function spendingAllowance(f: BalanceForecast): SpendingAllowance {
+  const [today, ...rest] = f.points;
+  const fixed = rest.reduce((sum, p) => sum + p.dueItems.reduce((s, d) => s + d.amount, 0), 0);
+  const available = today.balance - fixed;
+  const days = Math.max(rest.length, 1);
+  return {
+    fixedBeforePayday: fixed,
+    safeDailySpend: available > 0 ? Math.floor(available / days) : 0,
+    shortEvenIfNoSpending: available < 0 ? -available : 0,
+  };
+}
+
+/** Câu ngắn về mức tiêu mỗi ngày; `danger` khi không tiêu gì cũng không đủ tới lương. */
+export function describeAllowance(a: SpendingAllowance, money: (n: number) => string): { text: string; danger: boolean } {
+  if (a.shortEvenIfNoSpending > 0) return { text: `Không tiêu gì vẫn thiếu ${money(a.shortEvenIfNoSpending)} tới lương`, danger: true };
+  if (a.safeDailySpend === 0) return { text: 'Từ nay tới lương không nên tiêu thêm', danger: true };
+  return { text: `Mỗi ngày tiêu tối đa ${money(a.safeDailySpend)} để đủ tới lương`, danger: false };
+}

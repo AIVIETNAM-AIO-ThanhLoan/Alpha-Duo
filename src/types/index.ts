@@ -52,6 +52,12 @@ export interface AccountSummary {
   shortfallAtPayday?: number;
   /** Số dư cuối mỗi ngày, từ hôm nay tới ngày lương; cùng công thức với tool runway */
   points?: { date: string; balance: number; dueItems: { name: string; amount: number }[] }[];
+  /** Khoản cố định từ ngày mai tới hết ngày lương (đồng) */
+  fixedBeforePayday?: number;
+  /** Mỗi ngày tiêu tối đa để không hết tiền trước lương (đồng); 0 nếu không đủ */
+  safeDailySpend?: number;
+  /** Không tiêu gì vẫn thiếu bao nhiêu tới lương (đồng); 0 nếu đủ */
+  shortEvenIfNoSpending?: number;
 }
 
 /** Tài khoản mẫu = dữ liệu (theo mô hình DynamoDB) + phần hiển thị/giọng trả lời mock. */

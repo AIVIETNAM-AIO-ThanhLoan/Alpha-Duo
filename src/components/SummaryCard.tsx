@@ -1,10 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { getSeedForecastInput } from '../data/seed';
 import type { AccountSummary, DemoAccount } from '../types';
-import { describeForecast, projectBalance, type BalanceForecast } from '../utils/forecast';
+import { describeAllowance, describeForecast, projectBalance, spendingAllowance, type BalanceForecast, type SpendingAllowance } from '../utils/forecast';
 import { formatVND } from '../utils/format';
 import ForecastSheet from './ForecastSheet';
-import { AlertIcon, EyeIcon, EyeOffIcon } from './icons';
+import { AlertIcon, EyeIcon, EyeOffIcon, WalletIcon } from './icons';
 
 interface Props {
   persona: DemoAccount;
@@ -16,6 +16,7 @@ interface Props {
 
 interface ChartData {
   forecast: BalanceForecast;
+  allowance: SpendingAllowance;
   asOf: string;
   sample: boolean;
 }
@@ -24,15 +25,19 @@ interface ChartData {
 function chartData(userId: string, summary: AccountSummary | null, fromApi: boolean): ChartData | null {
   if (fromApi) {
     if (!summary?.points?.length) return null;
-    const { points, brokeDate, shortfallAtPayday, asOf } = summary;
-    return {
-      forecast: { points, runOutDate: brokeDate ?? null, shortfallAtPayday: shortfallAtPayday ?? points[points.length - 1].balance },
-      asOf: (asOf ?? points[0].date).slice(0, 10),
-      sample: false,
-    };
+    const { points, brokeDate, shortfallAtPayday, asOf, fixedBeforePayday, safeDailySpend, shortEvenIfNoSpending } = summary;
+    const forecast = { points, runOutDate: brokeDate ?? null, shortfallAtPayday: shortfallAtPayday ?? points[points.length - 1].balance };
+    // Backend cũ chưa trả mức tiêu mỗi ngày thì tính từ dãy số dư, cùng công thức
+    const allowance =
+      safeDailySpend !== undefined && fixedBeforePayday !== undefined && shortEvenIfNoSpending !== undefined
+        ? { fixedBeforePayday, safeDailySpend, shortEvenIfNoSpending }
+        : spendingAllowance(forecast);
+    return { forecast, allowance, asOf: (asOf ?? points[0].date).slice(0, 10), sample: false };
   }
   const seed = getSeedForecastInput(userId);
-  return seed ? { forecast: projectBalance(seed), asOf: seed.asOf, sample: true } : null;
+  if (!seed) return null;
+  const forecast = projectBalance(seed);
+  return { forecast, allowance: spendingAllowance(forecast), asOf: seed.asOf, sample: true };
 }
 
 export default function SummaryCard({ persona, summary, loading, fromApi }: Props) {
@@ -70,9 +75,17 @@ export default function SummaryCard({ persona, summary, loading, fromApi }: Prop
           />
         </div>
         {chart && <ForecastLine forecast={chart.forecast} onOpen={() => setSheetOpen(true)} />}
+        {chart && <AllowanceLine allowance={chart.allowance} money={money} />}
       </div>
       {chart && (
-        <ForecastSheet open={sheetOpen} forecast={chart.forecast} asOf={chart.asOf} sample={chart.sample} onClose={() => setSheetOpen(false)} />
+        <ForecastSheet
+          open={sheetOpen}
+          forecast={chart.forecast}
+          allowance={chart.allowance}
+          asOf={chart.asOf}
+          sample={chart.sample}
+          onClose={() => setSheetOpen(false)}
+        />
       )}
     </div>
   );
@@ -97,6 +110,21 @@ function Stat({ label, value, sub, highlight, action }: StatProps) {
       <p className={`truncate text-[13px] font-bold ${highlight ? 'text-brand-accent' : 'text-ink'}`}>{value}</p>
       {sub && <p className="truncate text-[11px] text-ink-subtle">{sub}</p>}
     </div>
+  );
+}
+
+/** Mức tiêu tối đa mỗi ngày tới lương; số do code tính, ẩn theo nút con mắt. */
+function AllowanceLine({ allowance, money }: { allowance: SpendingAllowance; money: (n: number) => string }) {
+  const { text, danger } = describeAllowance(allowance, money);
+  return (
+    <p
+      className={`mt-1.5 flex items-center gap-1.5 px-2.5 text-[12px] font-semibold ${
+        danger ? 'text-warn-700 dark:text-orange-300' : 'text-brand-fg'
+      }`}
+    >
+      <WalletIcon width={14} height={14} className="shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{text}</span>
+    </p>
   );
 }
 
