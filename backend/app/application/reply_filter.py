@@ -22,7 +22,9 @@ _SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
 _DIGIT = re.compile(r"\d")
 _SPACE_BEFORE_PUNCT = re.compile(r"\s+([,.!?…;:])")
 # Money running out, a shortfall or an overdue payment: no emoji, whatever the profile says.
-_SERIOUS = re.compile(r"hết\s+tiền|tiền\s+(sẽ\s+)?hết|thiếu|quá hạn|cạn|không đủ")
+_SERIOUS = re.compile(
+    r"hết\s+tiền|tiền\s+(sẽ\s+)?hết|thiếu|quá\s+hạn|qua\s+hạn|trễ\s+hạn|chưa\s+(đóng|trả)|cạn|không\s+đủ"
+)
 # "nhanh nha", "gấp", "lẹ", "tl nhanh"...: the user wants one or two sentences.
 _RUSHED = re.compile(r"(?<!\w)(nhanh|gấp|lẹ|vội|nhanh lên|tl nhanh)(?!\w)")
 

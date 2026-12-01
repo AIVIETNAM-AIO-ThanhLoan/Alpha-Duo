@@ -12,7 +12,6 @@ from mangum import Mangum
 from app import modules as tool_modules
 from app.adapters.api import chat, health, reminder_writes, reminders, summary
 from app.adapters.api.errors import install_error_handling
-from app.adapters.bedrock.converse import BedrockConverseModel, make_client
 from app.adapters.clock import VietnamClock
 from app.adapters.dynamodb.conversations import DynamoConversationStore
 from app.adapters.dynamodb.finance import DynamoFinanceReader
@@ -20,6 +19,7 @@ from app.adapters.dynamodb.rate import DynamoRateCounter
 from app.adapters.dynamodb.recurring import DynamoRecurringWriter
 from app.adapters.dynamodb.requests import DynamoRequestLedger
 from app.adapters.dynamodb.table import open_table
+from app.adapters.model_factory import build_model
 from app.adapters.prompts import read_system_prompt
 from app.application.chat import ChatService, Clock, UserScope
 from app.application.limits import RateLimiter
@@ -30,7 +30,7 @@ from app.application.reminder_writes import ReminderWriteService, WriteScope
 from app.application.reminders import ReminderService
 from app.application.safety import GuardedChat
 from app.application.summary import SummaryService
-from app.config import BedrockSettings, Settings, get_settings
+from app.config import BedrockSettings, DeepSeekSettings, Settings, get_settings
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.service_resource import Table
@@ -88,8 +88,7 @@ def build_services(
 
 
 def default_services(settings: Settings) -> Services:
-    bedrock = BedrockSettings()
-    model = BedrockConverseModel(make_client(bedrock.region), bedrock.model_id, bedrock.max_tokens)
+    model = build_model(settings.llm_provider, BedrockSettings(), DeepSeekSettings())
     return build_services(
         settings, open_table(settings.table_name), model, VietnamClock(settings.demo_today)
     )

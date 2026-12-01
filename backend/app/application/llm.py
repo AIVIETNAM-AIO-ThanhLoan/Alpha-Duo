@@ -1,6 +1,6 @@
 """Provider-neutral conversation types and the language model port.
 
-Only adapters/bedrock knows the Converse wire format.
+Only the adapters (adapters/bedrock, adapters/deepseek) know a provider's wire format.
 """
 
 from collections.abc import Sequence

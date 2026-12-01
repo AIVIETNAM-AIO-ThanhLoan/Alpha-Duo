@@ -1,13 +1,18 @@
-"""Run AI scenarios against real Bedrock. Every call costs money, so this is a dry run
-unless --spend is given:
+"""Run AI scenarios against the real model (DeepSeek or Bedrock). Every call costs money,
+so this is a dry run unless --spend is given:
 
     cd backend
     python -m tools.run_scenarios --input-price 0.80 --output-price 4.00
     python -m tools.run_scenarios --input-price 0.80 --output-price 4.00 --tool runway --spend
 
-Prices are USD per 1M tokens of the model in BEDROCK_MODEL_ID. The run stops before a
-scenario whose worst case could take the total past --cap (default $1). Data comes from
-scripts/seed-data.json in memory; "today" is the date of scripts/seed-expectations.json.
+    python -m tools.run_scenarios --provider deepseek --input-price 0.28 --output-price 0.42 --spend
+
+--provider defaults to deepseek. DeepSeek is called alone, without the Bedrock
+fallback, so the report measures that model only; it needs DEEPSEEK_API_KEY in backend/.env.
+Prices are USD per 1M tokens of the model being tested (DEEPSEEK_MODEL_ID or
+BEDROCK_MODEL_ID). The run stops before a scenario whose worst case could take the total
+past --cap (default $1). Data comes from scripts/seed-data.json in memory; "today" is the
+date of scripts/seed-expectations.json.
 """
 
 from __future__ import annotations
@@ -15,7 +20,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -23,20 +28,21 @@ from pathlib import Path
 from typing import Any
 
 from app import modules as tool_modules
-from app.adapters.bedrock.converse import BedrockConverseModel, make_client
 from app.adapters.dynamodb.items import (
     profile_from_item,
     recurring_from_item,
     reminder_from_item,
     transaction_from_item,
 )
+from app.adapters.model_factory import bedrock_model, deepseek_model
 from app.adapters.prompts import read_system_prompt
 from app.application.llm import LanguageModel, LanguageModelError
 from app.application.orchestrator import MAX_TOOL_ROUNDS, Orchestrator
 from app.application.prompt import render_system_prompt
 from app.application.registry import discover
+from app.application.reply_filter import tidy_reply
 from app.application.tools import ToolContext
-from app.config import BedrockSettings
+from app.config import BedrockSettings, DeepSeekSettings
 from app.domain.models import Profile, RecurringExpense, Reminder, Transaction
 from tools.scenario_checks import check
 
@@ -112,6 +118,7 @@ class Result:
     passed: bool
     failures: list[str]
     answer: str
+    raw_answer: str
     tools: list[str]
     cost_usd: str
 
@@ -142,22 +149,42 @@ async def run(
                 ToolContext(s["userId"], today, finance), system.blocks, [], s["message"]
             )
         except LanguageModelError as exc:
-            results.append(Result(s["id"], False, [f"model error: {exc}"], "", [], "unknown"))
+            results.append(Result(s["id"], False, [f"model error: {exc}"], "", "", [], "unknown"))
             continue
         cost = pricing.cost(answer.input_tokens, answer.output_tokens)
         spent += cost
-        outcome = check(s, answer.text, answer.tools_called, expected["users"])
+        # Checked as the user sees it: the app always runs the reply filter (ChatService).
+        shown = tidy_reply(answer.text, s.get("serious", False), s["message"])
+        outcome = check(s, shown, answer.tools_called, expected["users"])
         results.append(
             Result(
                 s["id"],
                 outcome.passed,
                 outcome.failures,
+                shown,
                 answer.text,
                 list(answer.tools_called),
                 str(cost),
             )
         )
     return results, spent, []
+
+
+def _model_choice(provider: str) -> tuple[str, int, Callable[[], LanguageModel]]:
+    """Model id and max tokens for the cost estimate, and how to build the model."""
+    if provider == "deepseek":
+        deepseek = DeepSeekSettings()
+
+        def build_deepseek() -> LanguageModel:
+            if not deepseek.api_key.get_secret_value():
+                raise SystemExit(
+                    "DEEPSEEK_API_KEY is empty: put it in backend/.env, never commit it"
+                )
+            return deepseek_model(deepseek)
+
+        return deepseek.model_id, deepseek.max_tokens, build_deepseek
+    bedrock = BedrockSettings()
+    return bedrock.model_id, bedrock.max_tokens, lambda: bedrock_model(bedrock)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -174,22 +201,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--cap", type=Decimal, default=Decimal("1"), help="USD ceiling for this run"
     )
-    parser.add_argument("--spend", action="store_true", help="really call Bedrock")
+    parser.add_argument(
+        "--provider",
+        choices=["deepseek", "bedrock"],
+        default="deepseek",
+        help="model to test (default deepseek)",
+    )
+    parser.add_argument("--spend", action="store_true", help="really call the model")
     args = parser.parse_args(argv)
 
     scenarios = load_scenarios(args.tool)
     pricing = Pricing(args.input_price, args.output_price)
-    bedrock = BedrockSettings()
-    worst = pricing.worst_case(bedrock.max_tokens) * len(scenarios)
-    print(f"{len(scenarios)} scenarios, worst case ${worst:.4f}, cap ${args.cap}")
+    model_id, max_tokens, build = _model_choice(args.provider)
+    worst = pricing.worst_case(max_tokens) * len(scenarios)
+    print(
+        f"{len(scenarios)} scenarios on {args.provider} {model_id}, "
+        f"worst case ${worst:.4f}, cap ${args.cap}"
+    )
     if not args.spend:
-        print("Dry run: nothing sent. Add --spend to call Bedrock.")
+        print("Dry run: nothing sent. Add --spend to call the model.")
         return 0
 
-    model = BedrockConverseModel(make_client(bedrock.region), bedrock.model_id, bedrock.max_tokens)
-    results, spent, skipped = asyncio.run(
-        run(scenarios, model, pricing, args.cap, bedrock.max_tokens)
-    )
+    model = build()
+    results, spent, skipped = asyncio.run(run(scenarios, model, pricing, args.cap, max_tokens))
     REPORT_DIR.mkdir(exist_ok=True)
     report = REPORT_DIR / f"{datetime.now():%Y%m%d-%H%M%S}.json"
     payload = {"spentUsd": str(spent), "skipped": skipped, "results": [asdict(r) for r in results]}
