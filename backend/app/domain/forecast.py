@@ -166,3 +166,32 @@ def spending_allowance(forecast: RunwayForecast) -> SpendingAllowance:
         safe_daily_spend=available // days if available > 0 else 0,
         short_even_if_no_spending=-available if available < 0 else 0,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class TodayAllowance:
+    # Non-recurring expenses dated today (dong). Fixed payments are not counted: they are
+    # already outside the daily allowance.
+    spent_today: int
+    # safe_daily_spend - spent_today, never below 0.
+    left_today: int
+    # How much today's spending went over safe_daily_spend; 0 when within it.
+    overspent_today: int
+
+
+def spent_today(transactions: Iterable[Transaction], today: date) -> int:
+    """Non-recurring expenses dated today, the same kind of spending as the daily allowance."""
+    return sum(
+        t.amount
+        for t in transactions
+        if t.type is TxType.EXPENSE and t.recur_id is None and t.local_date == today
+    )
+
+
+def today_allowance(safe_daily_spend: int, spent: int) -> TodayAllowance:
+    """What is left to spend today, or how much today's spending went over the allowance."""
+    return TodayAllowance(
+        spent_today=spent,
+        left_today=max(safe_daily_spend - spent, 0),
+        overspent_today=max(spent - safe_daily_spend, 0),
+    )

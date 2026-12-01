@@ -11,9 +11,12 @@ from app.application.ports import FinanceReader
 from app.domain.forecast import (
     DayBalance,
     SpendingAllowance,
+    TodayAllowance,
     forecast_runway,
     forecast_window_start,
     spending_allowance,
+    spent_today,
+    today_allowance,
 )
 
 
@@ -31,6 +34,7 @@ class AccountSummary:
     shortfall_at_payday: int
     days: tuple[DayBalance, ...]
     allowance: SpendingAllowance
+    today: TodayAllowance
     as_of: datetime
 
 
@@ -49,6 +53,7 @@ class SummaryService:
             finance.list_transactions(forecast_window_start(today), today),
         )
         f = forecast_runway(profile, expenses, transactions, today)
+        allowance = spending_allowance(f)
         return AccountSummary(
             user_id=user_id,
             display_name=profile.display_name,
@@ -60,6 +65,7 @@ class SummaryService:
             broke_date=f.run_out_date,
             shortfall_at_payday=f.shortfall_at_payday,
             days=f.days,
-            allowance=spending_allowance(f),
+            allowance=allowance,
+            today=today_allowance(allowance.safe_daily_spend, spent_today(transactions, today)),
             as_of=business_now(self._clock).replace(microsecond=0),
         )
