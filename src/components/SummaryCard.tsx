@@ -1,7 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { getSeedForecastInput } from '../data/seed';
+import { getSeedForecastInput, getSeedSpentToday } from '../data/seed';
 import type { AccountSummary, DemoAccount } from '../types';
-import { describeAllowance, describeForecast, projectBalance, spendingAllowance, type BalanceForecast, type SpendingAllowance } from '../utils/forecast';
+import {
+  describeAllowance,
+  describeForecast,
+  describeToday,
+  projectBalance,
+  spendingAllowance,
+  todayAllowance,
+  type BalanceForecast,
+  type SpendingAllowance,
+  type TodayAllowance,
+} from '../utils/forecast';
 import { formatVND } from '../utils/format';
 import ForecastSheet from './ForecastSheet';
 import { AlertIcon, EyeIcon, EyeOffIcon, WalletIcon } from './icons';
@@ -17,6 +27,8 @@ interface Props {
 interface ChartData {
   forecast: BalanceForecast;
   allowance: SpendingAllowance;
+  /** null khi backend cũ chưa trả số đã tiêu hôm nay */
+  today: TodayAllowance | null;
   asOf: string;
   sample: boolean;
 }
@@ -25,19 +37,24 @@ interface ChartData {
 function chartData(userId: string, summary: AccountSummary | null, fromApi: boolean): ChartData | null {
   if (fromApi) {
     if (!summary?.points?.length) return null;
-    const { points, brokeDate, shortfallAtPayday, asOf, fixedBeforePayday, safeDailySpend, shortEvenIfNoSpending } = summary;
+    const { points, brokeDate, shortfallAtPayday, asOf, fixedBeforePayday, safeDailySpend, shortEvenIfNoSpending, spentToday, leftToday, overspentToday } =
+      summary;
     const forecast = { points, runOutDate: brokeDate ?? null, shortfallAtPayday: shortfallAtPayday ?? points[points.length - 1].balance };
     // Backend cũ chưa trả mức tiêu mỗi ngày thì tính từ dãy số dư, cùng công thức
     const allowance =
       safeDailySpend !== undefined && fixedBeforePayday !== undefined && shortEvenIfNoSpending !== undefined
         ? { fixedBeforePayday, safeDailySpend, shortEvenIfNoSpending }
         : spendingAllowance(forecast);
-    return { forecast, allowance, asOf: (asOf ?? points[0].date).slice(0, 10), sample: false };
+    const today =
+      spentToday !== undefined && leftToday !== undefined && overspentToday !== undefined ? { spentToday, leftToday, overspentToday } : null;
+    return { forecast, allowance, today, asOf: (asOf ?? points[0].date).slice(0, 10), sample: false };
   }
   const seed = getSeedForecastInput(userId);
   if (!seed) return null;
   const forecast = projectBalance(seed);
-  return { forecast, allowance: spendingAllowance(forecast), asOf: seed.asOf, sample: true };
+  const allowance = spendingAllowance(forecast);
+  const today = todayAllowance(allowance.safeDailySpend, getSeedSpentToday(userId));
+  return { forecast, allowance, today, asOf: seed.asOf, sample: true };
 }
 
 export default function SummaryCard({ persona, summary, loading, fromApi }: Props) {
@@ -75,7 +92,7 @@ export default function SummaryCard({ persona, summary, loading, fromApi }: Prop
           />
         </div>
         {chart && <ForecastLine forecast={chart.forecast} onOpen={() => setSheetOpen(true)} />}
-        {chart && <AllowanceLine allowance={chart.allowance} money={money} />}
+        {chart && <AllowanceLine allowance={chart.allowance} today={chart.today} money={money} />}
       </div>
       {chart && (
         <ForecastSheet
@@ -113,9 +130,20 @@ function Stat({ label, value, sub, highlight, action }: StatProps) {
   );
 }
 
-/** Mức tiêu tối đa mỗi ngày tới lương; số do code tính, ẩn theo nút con mắt. */
-function AllowanceLine({ allowance, money }: { allowance: SpendingAllowance; money: (n: number) => string }) {
-  const { text, danger } = describeAllowance(allowance, money);
+/**
+ * "Hôm nay còn được tiêu …", hoặc số tiền đã tiêu vượt; backend cũ chưa có số hôm nay thì hiện mức tiêu mỗi ngày.
+ * Số do code tính, ẩn theo nút con mắt.
+ */
+function AllowanceLine({
+  allowance,
+  today,
+  money,
+}: {
+  allowance: SpendingAllowance;
+  today: TodayAllowance | null;
+  money: (n: number) => string;
+}) {
+  const { text, danger } = today ? describeToday(today, money) : describeAllowance(allowance, money);
   return (
     <p
       className={`mt-1.5 flex items-center gap-1.5 px-2.5 text-[12px] font-semibold ${

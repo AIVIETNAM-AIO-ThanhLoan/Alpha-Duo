@@ -150,3 +150,17 @@ export function getSeedReminders(userId: string): { asOf: string; items: SeedPay
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   return { asOf, items: [...overdue, ...(expectations.users[userId]?.upcoming ?? [])] };
 }
+
+/** Chi không cố định trong ngày `asOf` của dữ liệu mẫu, giống backend (bỏ khoản cố định có recurId). */
+export function getSeedSpentToday(userId: string): number {
+  return items
+    .filter(
+      (i) =>
+        i.PK === `USER#${userId}` &&
+        i.entityType === 'TX' &&
+        i.type === 'expense' &&
+        !i.recurId &&
+        String(i.occurredAt).slice(0, 10) === expectations.today,
+    )
+    .reduce((sum, i) => sum + Number(i.amount), 0);
+}

@@ -98,6 +98,9 @@ Mọi số liệu do code backend tính (cùng nguồn với tool `runway`), đ�
   "fixedBeforePayday": 1900000,
   "safeDailySpend": 0,
   "shortEvenIfNoSpending": 1627501,
+  "spentToday": 0,
+  "leftToday": 0,
+  "overspentToday": 0,
   "asOf": "2026-11-25T09:30:00+07:00"
 }
 ```
@@ -115,6 +118,9 @@ Mọi số liệu do code backend tính (cùng nguồn với tool `runway`), đ�
 | `fixedBeforePayday` | int | Tổng khoản cố định đến hạn từ ngày mai tới hết ngày lương (đồng) |
 | `safeDailySpend` | int | Mỗi ngày tiêu tối đa bao nhiêu để không hết tiền trước lương: (`balance` − `fixedBeforePayday`) ÷ `daysToPayday`, làm tròn xuống (đồng). `0` nếu không đủ |
 | `shortEvenIfNoSpending` | int | Không tiêu gì vẫn thiếu bao nhiêu tới lương (đồng); `0` nếu đủ |
+| `spentToday` | int | Chi **không cố định** trong hôm nay (đồng). "Hôm nay" theo `DEMO_TODAY` nếu có, không thì ngày thật giờ Việt Nam. Khoản cố định không tính vì đã nằm ngoài mức tiêu mỗi ngày |
+| `leftToday` | int | `safeDailySpend` − `spentToday`, nhỏ nhất là `0` (đồng) |
+| `overspentToday` | int | Hôm nay tiêu vượt `safeDailySpend` bao nhiêu (đồng); `0` nếu chưa vượt. Giao diện hiện số này thay cho số âm |
 | `asOf` | datetime | Thời điểm tính |
 
 Giao diện gọi lại endpoint này sau mỗi lần thêm, sửa, xoá lời nhắc thành công, nên biểu đồ luôn khớp với câu trả lời của trợ lý.

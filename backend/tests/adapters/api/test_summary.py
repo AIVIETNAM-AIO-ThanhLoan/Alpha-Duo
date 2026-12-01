@@ -67,6 +67,10 @@ def test_summary_matches_seed_expectations(
         "fixedBeforePayday": ALLOWANCE[user_id][0],
         "safeDailySpend": ALLOWANCE[user_id][1],
         "shortEvenIfNoSpending": ALLOWANCE[user_id][2],
+        # Lan's only payment today is a fixed one (insurance), which is not daily spending.
+        "spentToday": 0,
+        "leftToday": ALLOWANCE[user_id][1],
+        "overspentToday": 0,
         "asOf": "2026-11-25T09:30:15+07:00",
     }
     assert len(points) == days + 1

@@ -43,6 +43,9 @@ class SummaryResponse(ApiModel):
     fixed_before_payday: int
     safe_daily_spend: int
     short_even_if_no_spending: int
+    spent_today: int
+    left_today: int
+    overspent_today: int
     as_of: datetime
 
 
@@ -73,5 +76,8 @@ async def summary(
         fixed_before_payday=s.allowance.fixed_before_payday,
         safe_daily_spend=s.allowance.safe_daily_spend,
         short_even_if_no_spending=s.allowance.short_even_if_no_spending,
+        spent_today=s.today.spent_today,
+        left_today=s.today.left_today,
+        overspent_today=s.today.overspent_today,
         as_of=s.as_of,
     )

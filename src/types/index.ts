@@ -58,6 +58,12 @@ export interface AccountSummary {
   safeDailySpend?: number;
   /** Không tiêu gì vẫn thiếu bao nhiêu tới lương (đồng); 0 nếu đủ */
   shortEvenIfNoSpending?: number;
+  /** Chi không cố định trong hôm nay (đồng); hôm nay theo DEMO_TODAY của backend */
+  spentToday?: number;
+  /** Hôm nay còn được tiêu bao nhiêu (đồng), nhỏ nhất là 0 */
+  leftToday?: number;
+  /** Hôm nay đã tiêu vượt mức bao nhiêu (đồng); 0 nếu chưa vượt */
+  overspentToday?: number;
 }
 
 /** Tài khoản mẫu = dữ liệu (theo mô hình DynamoDB) + phần hiển thị/giọng trả lời mock. */
