@@ -108,3 +108,27 @@ export function describeAllowance(a: SpendingAllowance, money: (n: number) => st
   if (a.safeDailySpend === 0) return { text: 'Từ nay tới lương không nên tiêu thêm', danger: true };
   return { text: `Mỗi ngày tiêu tối đa ${money(a.safeDailySpend)} để đủ tới lương`, danger: false };
 }
+
+export interface TodayAllowance {
+  /** Chi không cố định trong hôm nay (đồng) */
+  spentToday: number;
+  /** Mức tiêu mỗi ngày trừ số đã tiêu hôm nay, nhỏ nhất là 0 (đồng) */
+  leftToday: number;
+  /** Hôm nay tiêu vượt mức bao nhiêu (đồng); 0 nếu chưa vượt */
+  overspentToday: number;
+}
+
+/** Cùng công thức với backend (domain/forecast.py, today_allowance). */
+export function todayAllowance(safeDailySpend: number, spentToday: number): TodayAllowance {
+  return {
+    spentToday,
+    leftToday: Math.max(safeDailySpend - spentToday, 0),
+    overspentToday: Math.max(spentToday - safeDailySpend, 0),
+  };
+}
+
+/** Một câu cho thẻ tóm tắt: còn được tiêu bao nhiêu hôm nay, hoặc đã tiêu vượt bao nhiêu (không bao giờ là số âm). */
+export function describeToday(t: TodayAllowance, money: (n: number) => string): { text: string; danger: boolean } {
+  if (t.overspentToday > 0) return { text: `Hôm nay đã tiêu vượt ${money(t.overspentToday)}`, danger: true };
+  return { text: `Hôm nay còn được tiêu ${money(t.leftToday)}`, danger: t.leftToday === 0 };
+}
