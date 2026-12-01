@@ -143,3 +143,26 @@ def forecast_runway(
         spent_this_month=spent_this_month(transactions, today),
         days=days,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class SpendingAllowance:
+    # Fixed expenses due from tomorrow through payday (dong).
+    fixed_before_payday: int
+    # Most the user can spend per day, rounded down, and still not run out before the
+    # salary arrives; 0 when even spending nothing is not enough.
+    safe_daily_spend: int
+    # How much is missing at payday when spending nothing at all; 0 when there is enough.
+    short_even_if_no_spending: int
+
+
+def spending_allowance(forecast: RunwayForecast) -> SpendingAllowance:
+    """Daily budget until payday: (balance - fixed expenses before payday) / days to payday."""
+    fixed = sum(e.amount for d in forecast.days[1:] for e in d.due)
+    available = forecast.balance - fixed
+    days = max(forecast.days_to_payday, 1)
+    return SpendingAllowance(
+        fixed_before_payday=fixed,
+        safe_daily_spend=available // days if available > 0 else 0,
+        short_even_if_no_spending=-available if available < 0 else 0,
+    )

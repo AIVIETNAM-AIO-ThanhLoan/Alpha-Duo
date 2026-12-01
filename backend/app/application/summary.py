@@ -8,7 +8,13 @@ from datetime import date, datetime
 
 from app.application.chat import Clock, business_now
 from app.application.ports import FinanceReader
-from app.domain.forecast import DayBalance, forecast_runway, forecast_window_start
+from app.domain.forecast import (
+    DayBalance,
+    SpendingAllowance,
+    forecast_runway,
+    forecast_window_start,
+    spending_allowance,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +30,7 @@ class AccountSummary:
     broke_date: date | None
     shortfall_at_payday: int
     days: tuple[DayBalance, ...]
+    allowance: SpendingAllowance
     as_of: datetime
 
 
@@ -53,5 +60,6 @@ class SummaryService:
             broke_date=f.run_out_date,
             shortfall_at_payday=f.shortfall_at_payday,
             days=f.days,
+            allowance=spending_allowance(f),
             as_of=business_now(self._clock).replace(microsecond=0),
         )
