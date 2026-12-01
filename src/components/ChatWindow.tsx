@@ -1,7 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { APP_CONFIG } from '../config';
 import type { AlertAction, ChatMessage, DemoAccount } from '../types';
-import { AssistantAvatar } from './Avatar';
 import MessageBubble from './MessageBubble';
 import TypingIndicator from './TypingIndicator';
 import { SparkleIcon } from './icons';
@@ -47,13 +45,7 @@ export default function ChatWindow({ persona, messages, isTyping, onAlertAction,
 function Welcome({ persona, reminderCard }: { persona: DemoAccount; reminderCard?: ReactNode }) {
   return (
     <div className="flex min-h-full animate-fade-up flex-col items-center justify-center px-4 text-center">
-      <div className="relative">
-        <div className="absolute inset-0 -z-10 scale-150 rounded-full bg-brand-softer blur-2xl" />
-        <AssistantAvatar size={72} />
-      </div>
-      <h2 className="mt-4 text-lg font-bold text-ink">{APP_CONFIG.assistantName}</h2>
-      <p className="text-xs text-ink-muted">{APP_CONFIG.tagline}</p>
-      <div className="mt-5 rounded-2xl bg-card px-4 py-3.5 text-left text-[15px] leading-relaxed text-ink shadow-sm">
+      <div className="rounded-2xl bg-card px-4 py-3.5 text-left text-[15px] leading-relaxed text-ink shadow-sm">
         {persona.greeting}
       </div>
       {reminderCard && <div className="mt-3 w-full text-left">{reminderCard}</div>}
