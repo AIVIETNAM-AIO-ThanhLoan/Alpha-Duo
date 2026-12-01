@@ -82,6 +82,9 @@ SAM hỏi tên stack (ví dụ `viban-backend`), region (`ap-southeast-1`), rồ
 | `BedrockModelId` | `apac.amazon.nova-pro-v1:0` (mặc định) | Nova Pro, model chạy thật. Dự phòng rẻ hơn: Nova Lite (mục 3.1). Không ghi cứng trong code |
 | `BedrockRegion` | `ap-southeast-1` (mặc định) | Region gọi Bedrock |
 | `BedrockMaxTokens` | `800` (mặc định) | Số token đầu ra tối đa mỗi lần gọi model |
+| `LlmProvider` | `deepseek` (mặc định) | Model trả lời chat. `deepseek` tự quay về Bedrock khi DeepSeek lỗi/chậm hoặc khi key trống; `bedrock` = chỉ dùng Bedrock. Mục 3.0 |
+| `DeepSeekApiKey` | key DeepSeek (gõ ẩn) | `NoEcho`. **Không** ghi vào repo, `samconfig.toml`, chat hay log. Mục 3.0 |
+| `DeepSeekModelId` | `deepseek-chat` (mặc định) | Không dùng `deepseek-reasoner`: chậm, dễ vượt hạn 22 giây |
 | `EnabledTools` | `runway,recurring_expenses` (mặc định) | Tên tool cách nhau bằng dấu phẩy |
 | `DemoToday` | `2026-11-25` với dữ liệu mẫu hiện tại | Phải trùng ngày sinh dữ liệu mẫu, xem mục 3.3. Trống = ngày thật theo giờ Việt Nam |
 
@@ -92,6 +95,23 @@ Các câu hỏi khác của `--guided`:
 - *Save arguments to configuration file*: `y`. SAM tạo `samconfig.toml` trong `~/viban`. File có account ID và ARN của tài khoản: **không commit** (đã có trong `.gitignore`).
 
 Những lần sau (sau khi tải zip mới) chỉ cần `sam build --use-container && sam deploy`. `samconfig.toml` nằm trong `~/viban`, nên trước khi xoá thư mục đó để giải nén bản mới, chép nó ra ngoài rồi chép lại.
+
+### 3.0. DeepSeek là model chính, Bedrock dự phòng
+
+- Lambda gọi `https://api.deepseek.com` qua internet. Lambda không nằm trong VPC nên ra internet được, không cần NAT. Không cần thêm quyền IAM nào; role có sẵn vẫn dùng cho Bedrock (dự phòng) và DynamoDB.
+- Mỗi lần gọi DeepSeek chờ tối đa 10 giây (`DEEPSEEK_TIMEOUT_SECONDS`). Lỗi hoặc quá giờ thì gọi Bedrock (`BedrockModelId`) cho lần đó, rồi bỏ qua DeepSeek 60 giây. Log: `llm_fallback from=deepseek to=bedrock`, và `llm_provider name=...` ở mỗi lần gọi.
+- Key DeepSeek chỉ nằm ở biến môi trường Lambda `DEEPSEEK_API_KEY` (truyền qua tham số `NoEcho`). Ai xem được cấu hình Lambda trong console thì thấy key: chấp nhận được cho hackathon. Muốn chặt hơn thì dùng SSM SecureString, nhưng role có sẵn phải có `ssm:GetParameter` mà user deploy không sửa được role.
+- **Mỗi lần `sam deploy` phải truyền lại key**, nếu không CloudFormation dùng mặc định rỗng và app lặng lẽ chạy chỉ bằng Bedrock (log có `DEEPSEEK_API_KEY is empty`). Cách gõ key không để lại trong lịch sử shell:
+
+```bash
+read -rs DEEPSEEK_API_KEY   # dán key rồi Enter, không hiện ra màn hình
+sam deploy --parameter-overrides DeepSeekApiKey="$DEEPSEEK_API_KEY" LlmProvider=deepseek <các tham số khác như mục 3.3>
+unset DEEPSEEK_API_KEY
+```
+
+- Kiểm tra sau deploy: gửi `POST /chat` (mục 4), rồi xem log có `llm_provider name=deepseek`. Nếu thấy `llm_fallback ... reason=DeepSeekHttpError` kèm `deepseek_error status=401` thì key sai; `status=402` là tài khoản DeepSeek hết tiền.
+- Dữ liệu gửi cho model (prompt, hồ sơ, số liệu tool) đi ra máy chủ DeepSeek, ngoài AWS. Với dữ liệu mẫu thì ổn; nếu slide/báo cáo ghi "dữ liệu chỉ nằm trong AWS" thì phải sửa.
+- Chạy thử trên máy trước khi deploy: đặt `DEEPSEEK_API_KEY=...` trong `backend/.env` (git đã bỏ qua `.env`), rồi `python -m tools.run_scenarios --provider deepseek --input-price 0.28 --output-price 0.42 --spend`. Tra giá hiện tại trên trang giá DeepSeek.
 
 ### 3.1. Model đã thử (từ `ap-southeast-1`, tài khoản dự án)
 
@@ -142,8 +162,11 @@ Code gọi Bedrock bằng Converse API, nên đổi model chỉ cần đổi `Be
 Deploy lại mà không qua `--guided` (giữ nguyên các tham số khác trong `samconfig.toml`):
 
 ```bash
+read -rs DEEPSEEK_API_KEY
 sam deploy --parameter-overrides \
   ExecutionRoleArn=arn:aws:iam::<ACCOUNT_ID>:role/hackathon-bedrock-lambda \
+  LlmProvider=deepseek \
+  DeepSeekApiKey="$DEEPSEEK_API_KEY" \
   BedrockModelId=apac.amazon.nova-pro-v1:0 \
   BedrockRegion=ap-southeast-1 \
   DemoToday=2026-11-25

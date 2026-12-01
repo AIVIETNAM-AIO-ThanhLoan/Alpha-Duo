@@ -21,6 +21,8 @@ os.environ.update(
         "AWS_SESSION_TOKEN": "testing",
         "AWS_SHARED_CREDENTIALS_FILE": os.devnull,
         "AWS_CONFIG_FILE": os.devnull,
+        # A real key in backend/.env must never reach a test (env vars win over .env).
+        "DEEPSEEK_API_KEY": "",
     }
 )
 os.environ.pop("AWS_PROFILE", None)

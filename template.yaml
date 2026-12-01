@@ -28,6 +28,24 @@ Parameters:
     Default: 800
     MinValue: 1
     Description: Max output tokens per model call (BEDROCK_MAX_TOKENS)
+  LlmProvider:
+    Type: String
+    Default: deepseek
+    AllowedValues: [deepseek, bedrock]
+    Description: >-
+      Model that answers chat (LLM_PROVIDER). deepseek falls back to Bedrock when DeepSeek
+      fails or DeepSeekApiKey is empty; bedrock uses Bedrock only
+  DeepSeekApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: >-
+      DeepSeek API key (DEEPSEEK_API_KEY). Pass at deploy time only; never put it in
+      samconfig.toml, the repo or a log
+  DeepSeekModelId:
+    Type: String
+    Default: deepseek-chat
+    Description: DeepSeek model (DEEPSEEK_MODEL_ID)
   EnabledTools:
     Type: String
     Default: runway,recurring_expenses
@@ -98,6 +116,9 @@ Resources:
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           BEDROCK_REGION: !Ref BedrockRegion
           BEDROCK_MAX_TOKENS: !Ref BedrockMaxTokens
+          LLM_PROVIDER: !Ref LlmProvider
+          DEEPSEEK_API_KEY: !Ref DeepSeekApiKey
+          DEEPSEEK_MODEL_ID: !Ref DeepSeekModelId
           DEMO_TODAY: !Ref DemoToday
       # Pre-existing role: the deploy user has no iam:CreateRole. It is broader than this
       # app needs (DynamoDB on every table, Bedrock amazon.nova-*), so least privilege per

@@ -1,8 +1,8 @@
 from datetime import date
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # Empty means "use the real date in Vietnam"; set YYYY-MM-DD only to pin a demo day.
     demo_today: date | None = None
     log_level: str = "INFO"
+    # Which model answers chat. "deepseek" falls back to Bedrock when DeepSeek fails or
+    # when DEEPSEEK_API_KEY is empty; "bedrock" uses Bedrock only.
+    llm_provider: Literal["deepseek", "bedrock"] = "deepseek"
 
     @field_validator("allowed_origins", mode="before")
     @classmethod
@@ -51,6 +54,26 @@ class BedrockSettings(BaseSettings):
     model_id: str
     region: str
     max_tokens: int = 800
+
+
+class DeepSeekSettings(BaseSettings):
+    """DEEPSEEK_API_KEY, DEEPSEEK_MODEL_ID, ... Read only when the model is built.
+
+    The key comes only from the environment (Lambda env var, or backend/.env locally, which
+    git ignores). It is a SecretStr so it never shows up in a repr or a log line.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="DEEPSEEK_", env_file=".env", extra="ignore")
+
+    api_key: SecretStr = SecretStr("")
+    model_id: str = "deepseek-chat"
+    base_url: str = "https://api.deepseek.com"
+    max_tokens: int = 800
+    # Low enough that numbers copied from tool output stay exact, high enough to keep the
+    # reply style lively.
+    temperature: float = 0.5
+    # Kept well under the 22 s request budget so a Bedrock fallback still fits.
+    timeout_seconds: float = 10.0
 
 
 @lru_cache
