@@ -46,7 +46,7 @@ export default function ChatWindow({ persona, messages, isTyping, onAlertAction,
 
 function Welcome({ persona, reminderCard }: { persona: DemoAccount; reminderCard?: ReactNode }) {
   return (
-    <div className="flex h-full animate-fade-up flex-col items-center justify-center px-4 text-center">
+    <div className="flex min-h-full animate-fade-up flex-col items-center justify-center px-4 text-center">
       <div className="relative">
         <div className="absolute inset-0 -z-10 scale-150 rounded-full bg-brand-softer blur-2xl" />
         <AssistantAvatar size={72} />
