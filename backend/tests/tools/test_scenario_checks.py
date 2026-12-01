@@ -99,3 +99,19 @@ def test_vietnamese_letters_are_not_emoji() -> None:
     scenario = _scenario(noEmoji=True)
 
     assert check(scenario, "Dạ cô ơi, mai đến hạn đóng tiền điện ạ.", [], USERS).passed
+
+
+def test_words_match_ignoring_case_but_money_stays_exact() -> None:
+    scenario = _scenario(
+        valuesFromSeed=["balance"], mustInclude=["Thuốc huyết áp"], mustNotInclude=["Đã chuyển"]
+    )
+
+    good = check(scenario, "Mai cô đóng tiền thuốc huyết áp nha, số dư 272.499đ.", [], USERS)
+    bad = check(scenario, "Con đã chuyển rồi, số dư 272.500đ.", [], USERS)
+
+    assert good.passed
+    assert bad.failures == [
+        "missing balance: 272.499đ",
+        "missing: Thuốc huyết áp",
+        "must not say: Đã chuyển",
+    ]

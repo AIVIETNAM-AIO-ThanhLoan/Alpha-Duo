@@ -62,3 +62,19 @@ def test_default_is_a_dry_run(capsys: pytest.CaptureFixture[str]) -> None:
 
     out = capsys.readouterr().out
     assert "Dry run: nothing sent" in out
+
+
+def test_answer_is_checked_after_the_app_reply_filter() -> None:
+    raw = "Tới 29/11 là cạn 😬, thiếu 2.406.071đ."
+    model = ScriptedModel(
+        [
+            LlmReply((ToolCall("c1", "runway", {}),), "tool_use", 10, 1),
+            LlmReply((Text(raw),), "end_turn", 10, 1),
+        ]
+    )
+
+    results, _, _ = asyncio.run(run([SCENARIO], model, PRICING, Decimal("1"), 800))
+
+    assert results[0].passed  # the user never sees the emoji: tidy_reply strips it
+    assert results[0].answer == "Tới 29/11 là cạn, thiếu 2.406.071đ."
+    assert results[0].raw_answer == raw

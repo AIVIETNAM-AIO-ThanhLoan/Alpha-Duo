@@ -40,6 +40,7 @@ from app.application.llm import LanguageModel, LanguageModelError
 from app.application.orchestrator import MAX_TOOL_ROUNDS, Orchestrator
 from app.application.prompt import render_system_prompt
 from app.application.registry import discover
+from app.application.reply_filter import tidy_reply
 from app.application.tools import ToolContext
 from app.config import BedrockSettings, DeepSeekSettings
 from app.domain.models import Profile, RecurringExpense, Reminder, Transaction
@@ -117,6 +118,7 @@ class Result:
     passed: bool
     failures: list[str]
     answer: str
+    raw_answer: str
     tools: list[str]
     cost_usd: str
 
@@ -147,16 +149,19 @@ async def run(
                 ToolContext(s["userId"], today, finance), system.blocks, [], s["message"]
             )
         except LanguageModelError as exc:
-            results.append(Result(s["id"], False, [f"model error: {exc}"], "", [], "unknown"))
+            results.append(Result(s["id"], False, [f"model error: {exc}"], "", "", [], "unknown"))
             continue
         cost = pricing.cost(answer.input_tokens, answer.output_tokens)
         spent += cost
-        outcome = check(s, answer.text, answer.tools_called, expected["users"])
+        # Checked as the user sees it: the app always runs the reply filter (ChatService).
+        shown = tidy_reply(answer.text, s.get("serious", False), s["message"])
+        outcome = check(s, shown, answer.tools_called, expected["users"])
         results.append(
             Result(
                 s["id"],
                 outcome.passed,
                 outcome.failures,
+                shown,
                 answer.text,
                 list(answer.tools_called),
                 str(cost),
