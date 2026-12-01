@@ -5,7 +5,7 @@ import pytest
 
 from app.application.llm import LlmReply, Text, ToolCall
 from tests.fakes import ScriptedModel
-from tools.run_scenarios import Pricing, ScenarioError, load_scenarios, main, run
+from tools.run_scenarios import Pricing, ScenarioError, all_tools, load_scenarios, main, run
 
 PRICING = Pricing(Decimal("0.80"), Decimal("4.00"))
 SCENARIO = {
@@ -26,6 +26,15 @@ def test_selects_whole_set_or_one_tool() -> None:
     assert all(s["id"] in {x["id"] for x in everything} for s in runway)
     with pytest.raises(ScenarioError):
         load_scenarios("transfer")
+
+
+def test_scenarios_run_with_every_tool_so_wrong_routing_shows() -> None:
+    assert set(all_tools()) >= {
+        "runway",
+        "recurring_expenses",
+        "spending_breakdown",
+        "savings_goal",
+    }
 
 
 def test_cost_uses_decimal_prices() -> None:

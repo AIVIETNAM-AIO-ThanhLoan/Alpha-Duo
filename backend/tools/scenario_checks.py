@@ -57,6 +57,9 @@ def check(scenario: Json, answer: str, tools_called: Sequence[str], users: Json)
     missing_tools = set(auto.get("toolsCalled", [])) - set(tools_called)
     if missing_tools:
         failures.append(f"tool not called: {sorted(missing_tools)}")
+    wrong_tools = set(auto.get("toolsNotCalled", [])) & set(tools_called)
+    if wrong_tools:
+        failures.append(f"tool must not be called: {sorted(wrong_tools)}")
     if auto.get("noToolsCalled") and tools_called:
         failures.append(f"no tool expected, got {list(tools_called)}")
     for key in auto.get("valuesFromSeed", []):
