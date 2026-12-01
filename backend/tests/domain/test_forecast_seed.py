@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.domain.forecast import forecast_runway
+from app.domain.forecast import forecast_runway, spending_allowance
 from app.domain.schedule import overdue, upcoming
 from tests.seed_data import expectations, seed_today, seed_user
 
@@ -88,3 +88,32 @@ def test_daily_balances_run_from_today_to_payday(user_id: str) -> None:
     for before, after in zip(days, days[1:], strict=False):
         spent = result.daily_variable + sum(e.amount for e in after.due)
         assert after.balance == before.balance - spent
+
+
+@pytest.mark.parametrize(
+    ("user_id", "fixed", "safe", "short"),
+    [
+        ("minh", 1_900_000, 0, 1_627_501),
+        ("lan", 6_400_000, 500_118, 0),
+        ("co-ha", 2_650_000, 104_178, 0),
+    ],
+)
+def test_spending_allowance(user_id: str, fixed: int, safe: int, short: int) -> None:
+    user = seed_user(user_id)
+    f = forecast_runway(user.profile, user.expenses, user.transactions, seed_today())
+
+    result = spending_allowance(f)
+
+    assert (result.fixed_before_payday, result.safe_daily_spend) == (fixed, safe)
+    assert result.short_even_if_no_spending == short
+
+
+@pytest.mark.parametrize("user_id", ["lan", "co-ha"])
+def test_spending_the_allowance_every_day_lasts_until_payday(user_id: str) -> None:
+    user = seed_user(user_id)
+    f = forecast_runway(user.profile, user.expenses, user.transactions, seed_today())
+    allowance = spending_allowance(f)
+
+    left = f.balance - allowance.fixed_before_payday - allowance.safe_daily_spend * f.days_to_payday
+
+    assert 0 <= left < f.days_to_payday

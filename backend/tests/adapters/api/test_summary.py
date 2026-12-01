@@ -20,6 +20,12 @@ from tests.fakes import FixedClock, ScriptedModel
 from tests.seed_data import expectations, seed_today
 
 ORIGIN = "http://localhost:5173"
+# (fixedBeforePayday, safeDailySpend, shortEvenIfNoSpending) on the seed date 25/11
+ALLOWANCE = {
+    "minh": (1_900_000, 0, 1_627_501),
+    "lan": (6_400_000, 500_118, 0),
+    "co-ha": (2_650_000, 104_178, 0),
+}
 NOW = datetime(2026, 11, 25, 9, 30, 15, 987000, tzinfo=VN_TZ)
 
 
@@ -58,6 +64,9 @@ def test_summary_matches_seed_expectations(
         "daysToPayday": days,
         "brokeDate": expected["runOutDate"],
         "shortfallAtPayday": expected["shortfallAtPayday"],
+        "fixedBeforePayday": ALLOWANCE[user_id][0],
+        "safeDailySpend": ALLOWANCE[user_id][1],
+        "shortEvenIfNoSpending": ALLOWANCE[user_id][2],
         "asOf": "2026-11-25T09:30:15+07:00",
     }
     assert len(points) == days + 1

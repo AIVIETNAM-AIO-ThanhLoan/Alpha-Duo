@@ -40,6 +40,9 @@ class SummaryResponse(ApiModel):
     broke_date: date | None
     shortfall_at_payday: int
     points: list[ForecastPointOut]
+    fixed_before_payday: int
+    safe_daily_spend: int
+    short_even_if_no_spending: int
     as_of: datetime
 
 
@@ -67,5 +70,8 @@ async def summary(
         broke_date=s.broke_date,
         shortfall_at_payday=s.shortfall_at_payday,
         points=[ForecastPointOut.of(d) for d in s.days],
+        fixed_before_payday=s.allowance.fixed_before_payday,
+        safe_daily_spend=s.allowance.safe_daily_spend,
+        short_even_if_no_spending=s.allowance.short_even_if_no_spending,
         as_of=s.as_of,
     )

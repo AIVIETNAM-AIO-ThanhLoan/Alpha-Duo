@@ -95,6 +95,9 @@ Mọi số liệu do code backend tính (cùng nguồn với tool `runway`), đ�
     "…",
     { "date": "2026-12-05", "balance": -2406071, "dueItems": [] }
   ],
+  "fixedBeforePayday": 1900000,
+  "safeDailySpend": 0,
+  "shortEvenIfNoSpending": 1627501,
   "asOf": "2026-11-25T09:30:00+07:00"
 }
 ```
@@ -109,6 +112,9 @@ Mọi số liệu do code backend tính (cùng nguồn với tool `runway`), đ�
 | `brokeDate` | date hoặc `null` | Ngày số dư dự báo xuống dưới 0 lần đầu; `null` nếu đủ tới lương. Cùng giá trị `brokeDate` của tool `runway` |
 | `shortfallAtPayday` | int | Số dư cuối ngày lương, trước khi nhận lương (đồng); âm là thiếu |
 | `points` | list | Số dư dự báo cuối mỗi ngày, từ hôm nay (số dư hiện tại) tới hết ngày lương, cho biểu đồ. Mỗi phần tử: `date`, `balance` (đồng, âm là thiếu), `dueItems` (khoản cố định trừ trong ngày: `name`, `amount`). Có `daysToPayday + 1` phần tử |
+| `fixedBeforePayday` | int | Tổng khoản cố định đến hạn từ ngày mai tới hết ngày lương (đồng) |
+| `safeDailySpend` | int | Mỗi ngày tiêu tối đa bao nhiêu để không hết tiền trước lương: (`balance` − `fixedBeforePayday`) ÷ `daysToPayday`, làm tròn xuống (đồng). `0` nếu không đủ |
+| `shortEvenIfNoSpending` | int | Không tiêu gì vẫn thiếu bao nhiêu tới lương (đồng); `0` nếu đủ |
 | `asOf` | datetime | Thời điểm tính |
 
 Giao diện gọi lại endpoint này sau mỗi lần thêm, sửa, xoá lời nhắc thành công, nên biểu đồ luôn khớp với câu trả lời của trợ lý.

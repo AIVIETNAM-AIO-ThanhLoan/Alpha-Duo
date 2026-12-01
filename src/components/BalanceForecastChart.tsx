@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { describeForecast, shortDate, type BalanceForecast, type ForecastPoint } from '../utils/forecast';
+import { describeAllowance, describeForecast, shortDate, type BalanceForecast, type ForecastPoint, type SpendingAllowance } from '../utils/forecast';
 import { formatVND } from '../utils/format';
 
 interface Props {
   forecast: BalanceForecast;
+  /** Mức tiêu tối đa mỗi ngày tới lương */
+  allowance: SpendingAllowance;
   /** Ngày dữ liệu được tính (YYYY-MM-DD) */
   asOf: string;
   /** Số liệu tính từ dữ liệu mẫu ở máy, không phải từ backend */
@@ -40,7 +42,7 @@ function dayLabel(p: ForecastPoint, index: number): string {
  * Cột trên đường 0 là còn tiền, dưới đường 0 là đã âm; chấm dưới cột là ngày trả khoản cố định.
  * Chạm hoặc rê chuột vào cột để xem số của ngày đó.
  */
-export default function BalanceForecastChart({ forecast, asOf, sample }: Props) {
+export default function BalanceForecastChart({ forecast, allowance, asOf, sample }: Props) {
   const { points, runOutDate } = forecast;
   const [active, setActive] = useState<number | null>(null);
 
@@ -74,6 +76,7 @@ export default function BalanceForecastChart({ forecast, asOf, sample }: Props) 
           danger={last.balance < 0}
         />
       </div>
+      <AllowanceNote allowance={allowance} />
 
       <div className="relative">
         {active !== null && <Tooltip point={points[active]} isToday={active === 0} leftPct={(center(active) / W) * 100} />}
@@ -170,6 +173,25 @@ export default function BalanceForecastChart({ forecast, asOf, sample }: Props) 
         </tbody>
       </table>
     </figure>
+  );
+}
+
+function AllowanceNote({ allowance }: { allowance: SpendingAllowance }) {
+  const { text, danger } = describeAllowance(allowance, formatVND);
+  return (
+    <p
+      className={`mb-2 rounded-lg px-2 py-1.5 text-[12px] font-semibold ${
+        danger ? 'bg-warn-50 text-warn-700 dark:bg-warn-500/15 dark:text-orange-300' : 'bg-brand-soft text-brand-fg'
+      }`}
+    >
+      {text}
+      {!danger && allowance.fixedBeforePayday > 0 && (
+        <span className="block text-[11px] font-normal opacity-80">Đã trừ {formatVND(allowance.fixedBeforePayday)} khoản cố định tới lương</span>
+      )}
+      {danger && allowance.fixedBeforePayday > 0 && (
+        <span className="block text-[11px] font-normal opacity-80">Khoản cố định tới lương: {formatVND(allowance.fixedBeforePayday)}</span>
+      )}
+    </p>
   );
 }
 
