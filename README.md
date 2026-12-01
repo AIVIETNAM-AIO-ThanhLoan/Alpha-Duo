@@ -86,7 +86,7 @@ File `amplify.yml` ở thư mục gốc đã khai báo sẵn cách build: chạy
 
 - **Hỏi trợ lý:** bấm gợi ý hoặc gõ câu hỏi, ví dụ "Còn đủ tiền tới lương không?", "Tuần này phải trả gì?", "bao giờ t hết tiền".
 - **Đổi tài khoản mẫu:** bấm avatar ở góc trên để đổi giữa Minh (sinh viên, sắp hết tiền), Lan (người đi làm, dư tiền) và Cô Hà (hưu trí). Mỗi người có lời chào, số liệu và giọng trả lời riêng.
-- **Thẻ tóm tắt:** số dư, đã chi tháng này, ngày lương. Nút con mắt trong ô Số dư để ẩn số tiền. Dòng "Hết tiền…" hoặc "Đủ tới lương…" mở biểu đồ số dư dự báo từng ngày; chạm vào cột để xem số của ngày đó.
+- **Thẻ tóm tắt:** số dư, đã chi tháng này, ngày lương. Nút con mắt trong ô Số dư để ẩn số tiền. Dòng "Hết tiền…" hoặc "Đủ tới lương…" mở biểu đồ số dư dự báo từng ngày; chạm vào cột để xem số của ngày đó. Ngay dưới là **mức tiêu tối đa mỗi ngày** để đủ tới lương (đã trừ khoản cố định), hoặc báo "không tiêu gì vẫn thiếu…" nếu không đủ.
 - **Thẻ nhắc khi mở app:** khoản quá hạn và khoản đến hạn trong 7 ngày. Có khoản quá hạn thì thẻ chuyển đỏ và không đùa.
 - **Tự thêm lời nhắc:** nút **+** bên trái ô nhắn. Bấm vào một dòng trong thẻ nhắc để sửa hoặc xoá (nút Xoá phải bấm hai lần).
 - **Không đùa khi nghiêm trọng:** prompt bắt trợ lý bỏ đùa và emoji khi nói về thiếu tiền hay khoản quá hạn, kể cả với người thích kiểu Gen Z.
@@ -202,10 +202,15 @@ Chỉ dùng thư viện mã nguồn mở có giấy phép cho phép dùng thươ
 
 Những phần đã thiết kế nhưng chưa làm trong 10 ngày thi, xếp theo thứ tự nên làm:
 
-1. **Tool `profile` (học thói quen).** Hiện giọng nói và thói quen chi tiêu lấy từ hồ sơ có sẵn (`writingStyle`, `spendingHabits`). Tool này sẽ tự cập nhật hồ sơ từ giao dịch và cách người dùng nhắn, ví dụ nhận ra người dùng hay viết tắt hay thường đi chợ cuối tuần.
-2. **Nhập khoản thu và tự tính lại dự báo.** Người dùng thêm một khoản thu (thưởng, tiền gia đình gửi) bằng nút **+**. Số dư, ngày hết tiền và biểu đồ tính lại ngay. Câu trả lời của trợ lý cũng phải đổi theo, nên khoản thu phải lưu ở backend và tool `runway` phải cộng nó vào. Chỉ tính lại ở giao diện sẽ làm màn hình và trợ lý nói hai con số khác nhau.
-3. **Đánh dấu "Đã trả" lưu ở backend.** Thêm, sửa, xoá lời nhắc đã lưu thật; riêng nút "Đã trả" hiện chỉ ẩn khoản đó trên máy trong phiên đang dùng.
-4. **Nhắc chủ động.** Gửi thông báo trước hạn thanh toán bằng Amazon EventBridge, thay vì chỉ hiện thẻ khi mở app.
-5. **Cảnh báo giao dịch bất thường.** Tool phát hiện khoản chi lớn hoặc lạ so với thói quen, hiện bằng thẻ cảnh báo đã có sẵn (`AlertCard`).
+1. **"Hôm nay còn được tiêu bao nhiêu".** Lấy mức tiêu tối đa mỗi ngày (đã có trên thẻ tóm tắt) trừ số đã tiêu hôm nay, hiện thành một con số duy nhất.
+2. **Hỏi "nếu…thì…".** Tool `runway` nhận mức tiêu giả định (`dailySpend`, số nguyên đồng) và trả mức tiêu tối đa mỗi ngày; code tính lại ngày hết tiền, AI không tự tính. Trên biểu đồ có thanh kéo mức tiêu mỗi ngày.
+3. **Ghi khoản chi nhanh** bằng nút **+** (danh mục, số tiền), để số dư và dự báo đổi theo chi tiêu thật.
+4. **Gợi ý cắt theo danh mục:** "bớt 30.000đ/ngày ở Ăn uống là đủ tới lương", dựa trên nhóm chi nhiều nhất mà code đã tính.
+5. **Nhập khoản thu và tự tính lại dự báo** (thưởng, tiền gia đình gửi). Khoản thu phải lưu ở backend và tool `runway` cộng vào, để màn hình và trợ lý cùng một con số.
+6. **Tool `profile` (học thói quen).** Hiện giọng nói và thói quen chi tiêu lấy từ hồ sơ có sẵn (`writingStyle`, `spendingHabits`). Tool này sẽ tự cập nhật hồ sơ từ giao dịch và cách người dùng nhắn.
+7. **Cảnh báo tiêu vượt khi mở app** ("hôm qua tiêu vượt mức mỗi ngày"), dùng thẻ cảnh báo có sẵn (`AlertCard`).
+8. **Đánh dấu "Đã trả" lưu ở backend.** Thêm, sửa, xoá lời nhắc đã lưu thật; riêng nút "Đã trả" hiện chỉ ẩn khoản đó trên máy trong phiên đang dùng.
+9. **Nhắc chủ động** trước hạn thanh toán bằng Amazon EventBridge, thay vì chỉ hiện thẻ khi mở app.
+10. **Cảnh báo giao dịch bất thường, quỹ mục tiêu, chia tiền với bạn cùng phòng, tóm tắt cuối tháng.**
 
 > Lưu ý: giao diện không dùng logo, tên hay hình ảnh của bất kỳ thương hiệu thật nào. Dữ liệu tài khoản đều là dữ liệu giả.
