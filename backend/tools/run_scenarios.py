@@ -148,7 +148,10 @@ async def run(
     today = date.fromisoformat(expected["today"])
     orchestrator = Orchestrator(
         model,
-        discover(tool_modules, ["runway", "recurring_expenses", "split_bill", "savings_challenge"]),
+        discover(
+            tool_modules,
+            ["runway", "recurring_expenses", "can_afford", "split_bill", "savings_challenge"],
+        ),
     )
     template = read_system_prompt("v1")
     results: list[Result] = []
