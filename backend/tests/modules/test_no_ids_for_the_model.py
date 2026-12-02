@@ -8,7 +8,12 @@ import app.modules
 from app.application.registry import discover
 from tests.fakes import seed_context
 
-TOOLS = ["runway", "recurring_expenses"]
+TOOLS = ["runway", "recurring_expenses", "can_afford", "split_bill", "savings_challenge"]
+INPUTS: dict[str, dict[str, object]] = {
+    "can_afford": {"price": 800_000},
+    "split_bill": {"total": 1_200_000, "people": 4, "payer": "me"},
+    "savings_challenge": {"action": "suggest"},
+}
 
 
 def _keys(value: object) -> set[str]:
@@ -24,7 +29,8 @@ def _keys(value: object) -> set[str]:
 def test_no_id_fields_reach_the_model(name: str, user_id: str) -> None:
     tool = discover(app.modules, [name])[name]
 
-    result = asyncio.run(tool.invoke(seed_context(user_id), {}))
+    raw = INPUTS.get(name, {})
+    result = asyncio.run(tool.invoke(seed_context(user_id), raw))
 
     assert result.ok
     assert not {k for k in _keys(result.content) if k.lower().endswith("id")}
