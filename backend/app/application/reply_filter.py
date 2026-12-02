@@ -15,7 +15,10 @@ MAX_BULLETS = 3
 RUSHED_MAX_SENTENCES = 2
 
 # Escapes in a raw string so the emoji ranges stay readable (re handles \u and \U).
-_EMOJI = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")
+_EMOJI_CHARS = r"\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D"
+_EMOJI = re.compile(f"[{_EMOJI_CHARS}]")
+# An emoji standing in for a full stop: "nha bạn [emoji] Nhưng mà" must keep the break.
+_EMOJI_BETWEEN = re.compile(rf"([^\s.!?…,;:{_EMOJI_CHARS}])[ \t]*[{_EMOJI_CHARS}]+[ \t]*(\w)")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s*", re.M)
 _BULLET = re.compile(r"^\s*([-*•]|\d+[.)])\s")
 _SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
@@ -33,7 +36,14 @@ def is_serious(reply: str, serious_mode: bool) -> bool:
     return serious_mode or bool(_SERIOUS.search(reply.lower()))
 
 
+def _emoji_as_stop(match: re.Match[str]) -> str:
+    """An emoji used between two sentences ("nha bạn [emoji] Nhưng mà"): keep the break."""
+    before, after = match.group(1), match.group(2)
+    return f"{before}. {after}" if after.isupper() else match.group(0)
+
+
 def strip_emoji(text: str) -> str:
+    text = _EMOJI_BETWEEN.sub(_emoji_as_stop, text)
     cleaned = _EMOJI.sub("", text)
     lines = (" ".join(line.split()) for line in cleaned.splitlines())
     # "29/11 😱, trước" would leave "29/11 , trước": close the gap before punctuation.
