@@ -22,4 +22,3 @@ def test_tidy_reply_fixes_glued_sentences_in_a_serious_reply() -> None:
     reply = "Hết tiền ngày 29/11 đó bạn 😅 Tính ra thiếu 6 ngày."
     expected = "Hết tiền ngày 29/11 đó bạn. Tính ra thiếu 6 ngày."
     assert tidy_reply(reply, serious_mode=False) == expected
-    
