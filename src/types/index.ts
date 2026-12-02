@@ -17,6 +17,16 @@ export interface AlertData {
   actions: [AlertAction, AlertAction];
 }
 
+/** Lời nhắc trợ lý gợi ý (`suggestedReminder` của `POST /chat`). Chưa lưu cho tới khi người dùng bấm. */
+export interface SuggestedReminder {
+  name: string;
+  /** Đồng */
+  amount: number;
+  /** YYYY-MM-DD */
+  dueDate: string;
+  kind: 'pay' | 'collect';
+}
+
 export interface ChatMessage {
   id: string;
   role: Role;
@@ -26,6 +36,10 @@ export interface ChatMessage {
   alert?: AlertData;
   /** Đã bấm hành động trên thẻ cảnh báo chưa */
   resolved?: boolean;
+  suggestion?: SuggestedReminder;
+  /** UUID cố định cho lần tạo lời nhắc từ gợi ý này: bấm hai lần cũng chỉ tạo một */
+  suggestionRequestId?: string;
+  suggestionState?: 'saved' | 'dismissed';
 }
 
 export type MockIntent = 'spending' | 'enough' | 'upcoming' | 'greeting' | 'fallback';

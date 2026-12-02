@@ -2,14 +2,17 @@ import type { AlertAction, ChatMessage } from '../types';
 import { formatTime } from '../utils/format';
 import { renderMarkdown } from '../utils/markdown';
 import AlertCard from './AlertCard';
+import SuggestedReminderCard from './SuggestedReminderCard';
 import { AssistantAvatar } from './Avatar';
 
 interface Props {
   message: ChatMessage;
   onAlertAction: (messageId: string, action: AlertAction) => void;
+  onCreateSuggested: (message: ChatMessage) => Promise<void>;
+  onDismissSuggested: (messageId: string) => void;
 }
 
-export default function MessageBubble({ message, onAlertAction }: Props) {
+export default function MessageBubble({ message, onAlertAction, onCreateSuggested, onDismissSuggested }: Props) {
   const isUser = message.role === 'user';
   const time = <span className="mt-1 px-1 text-[11px] text-ink-subtle">{formatTime(message.createdAt)}</span>;
 
@@ -34,6 +37,14 @@ export default function MessageBubble({ message, onAlertAction }: Props) {
           <div className="break-words rounded-2xl rounded-bl-md bg-card px-3.5 py-2.5 text-[15px] leading-relaxed text-ink shadow-sm">
             {renderMarkdown(message.content)}
           </div>
+        )}
+        {message.suggestion && (
+          <SuggestedReminderCard
+            suggestion={message.suggestion}
+            state={message.suggestionState}
+            onCreate={() => onCreateSuggested(message)}
+            onDismiss={() => onDismissSuggested(message.id)}
+          />
         )}
         {time}
       </div>

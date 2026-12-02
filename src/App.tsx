@@ -16,6 +16,7 @@ import { useTheme } from './hooks/useTheme';
 import { ApiError } from './services/apiClient';
 import { sendMessage } from './services/chatService';
 import type { AlertAction, AlertData, ChatMessage, DataSource } from './types';
+import { newRequestId } from './services/apiClient';
 import { uid } from './utils/format';
 import {
   clearHistory,
@@ -111,6 +112,16 @@ export default function App() {
     setPersonaId(id);
   };
 
+  const setSuggestionState = (messageId: string, state: ChatMessage['suggestionState']) =>
+    setMessages((m) => m.map((msg) => (msg.id === messageId ? { ...msg, suggestionState: state } : msg)));
+
+  /** Người dùng bấm "Tạo lời nhắc": lúc này mới ghi, bằng API lời nhắc thường. */
+  const handleCreateSuggested = async (message: ChatMessage) => {
+    if (!message.suggestion || !message.suggestionRequestId) return;
+    await reminders.addSuggested(message.suggestion, message.suggestionRequestId);
+    setSuggestionState(message.id, 'saved');
+  };
+
   const handleAlertAction = (messageId: string, action: AlertAction) => {
     setMessages((m) => m.map((msg) => (msg.id === messageId ? { ...msg, resolved: true } : msg)));
     if (action.reply) send(action.reply);
@@ -125,6 +136,8 @@ export default function App() {
         messages={messages}
         isTyping={isTyping}
         onAlertAction={handleAlertAction}
+        onCreateSuggested={handleCreateSuggested}
+        onDismissSuggested={(id) => setSuggestionState(id, 'dismissed')}
         reminderCard={
           // Đang nối API thật mà nhắc vẫn là dữ liệu mẫu thì không hiện, tránh trộn số.
           reminders.data && (reminders.data.source === 'api' || dataSource !== 'api') ? (
@@ -157,7 +170,7 @@ export default function App() {
   );
 }
 
-type Reply = Pick<ChatMessage, 'content' | 'kind' | 'alert'>;
+type Reply = Pick<ChatMessage, 'content' | 'kind' | 'alert' | 'suggestion' | 'suggestionRequestId'>;
 
 /** Lấy câu trả lời cho một tin nhắn; không bao giờ ném lỗi, lỗi được đổi thành câu tiếng Việt. */
 async function replyTo(
@@ -174,7 +187,8 @@ async function replyTo(
   try {
     const result = await sendMessage({ userId, message: text, conversationId });
     onMeta(result.conversationId, result.source);
-    return { content: result.reply };
+    if (!result.suggestion) return { content: result.reply };
+    return { content: result.reply, suggestion: result.suggestion, suggestionRequestId: newRequestId() };
   } catch (err) {
     return { content: err instanceof ApiError ? err.message : GENERIC_ERROR };
   }
