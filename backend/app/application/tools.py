@@ -42,11 +42,41 @@ class ReminderSuggestion:
     kind: ExpenseKind
 
 
+@dataclass(frozen=True, slots=True)
+class ChallengeDraft:
+    """A savings challenge a tool proposes. Nothing is saved: the app shows a "Bắt đầu" card
+    and the user creates it with POST /users/{userId}/challenge."""
+
+    title: str
+    keyword: str
+    target_days: int | None  # None: open-ended streak
+    daily_amount: int
+    saved_if_complete: int | None
+
+
+Suggestion = ReminderSuggestion | ChallengeDraft
+
+
 @runtime_checkable
 class SuggestsReminder(Protocol):
     """Implemented by a tool output that proposes a reminder."""
 
     def reminder_suggestion(self) -> ReminderSuggestion | None: ...
+
+
+@runtime_checkable
+class ProposesChallenge(Protocol):
+    """Implemented by a tool output that proposes a savings challenge."""
+
+    def challenge_draft(self) -> ChallengeDraft | None: ...
+
+
+def _suggestion_of(output: object) -> Suggestion | None:
+    if isinstance(output, SuggestsReminder):
+        return output.reminder_suggestion()
+    if isinstance(output, ProposesChallenge):
+        return output.challenge_draft()
+    return None
 
 
 @runtime_checkable
@@ -65,7 +95,7 @@ class Tool[InputT: BaseModel, OutputT: BaseModel](Protocol):
 class ToolResult:
     ok: bool
     content: JsonObject
-    suggestion: ReminderSuggestion | None = None
+    suggestion: Suggestion | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,10 +126,8 @@ def bind[InputT: BaseModel, OutputT: BaseModel](tool: Tool[InputT, OutputT]) -> 
         try:
             data = tool.input_model.model_validate(raw)
             output = await tool.run(ctx, data)
-            suggestion = (
-                output.reminder_suggestion() if isinstance(output, SuggestsReminder) else None
-            )
-            return ToolResult(True, output.model_dump(mode="json", by_alias=True), suggestion)
+            content = output.model_dump(mode="json", by_alias=True)
+            return ToolResult(True, content, _suggestion_of(output))
         except ValidationError as exc:
             status = "invalid_input"
             return ToolResult(False, {"error": f"Invalid input: {_validation_summary(exc)}"})

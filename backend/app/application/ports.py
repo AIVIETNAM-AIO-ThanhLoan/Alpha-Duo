@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal, Protocol
 
+from app.domain.challenge import Challenge, ChallengeDay, ChallengeStatus, DayResult
 from app.domain.models import Profile, RecurringExpense, Reminder, Transaction
 
 
@@ -15,6 +16,16 @@ class ConversationNotFoundError(LookupError):
 
 class ReminderNotFoundError(LookupError):
     """This user has no active reminder with that id (404 REMINDER_NOT_FOUND)."""
+
+
+class NoRescueLeftError(Exception):
+    """The challenge has no rescue left (409 NO_RESCUE_LEFT)."""
+
+
+@dataclass(frozen=True, slots=True)
+class ChallengeRecord:
+    challenge: Challenge
+    days: tuple[ChallengeDay, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +81,29 @@ class RecurringWriter(Protocol):
     async def deactivate(
         self, recur_id: str, request_id: str, expires_at: datetime | None
     ) -> None: ...
+
+
+class ChallengeWriter(Protocol):
+    """Writes to one user's CHALLENGE records. For the API only, never handed to a tool.
+
+    Every write can be repeated safely with the same arguments.
+    """
+
+    async def create(self, challenge: Challenge) -> None: ...
+
+    async def record_day(
+        self, challenge_id: str, day: date, result: DayResult, request_id: str, now: datetime
+    ) -> None:
+        """The first record of a day stays; later ones are ignored."""
+        ...
+
+    async def use_rescue(self, challenge_id: str, day: date) -> None:
+        """Spend the rescue on `day` (at most once per day). NoRescueLeftError when none."""
+        ...
+
+    async def set_status(self, challenge_id: str, status: ChallengeStatus) -> None:
+        """Only an active challenge changes status."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,4 +162,8 @@ class FinanceReader(Protocol):
 
     async def list_transactions(self, start: date, end: date) -> list[Transaction]:
         """Transactions whose local date is within [start, end]."""
+        ...
+
+    async def latest_challenge(self) -> ChallengeRecord | None:
+        """The most recently created challenge that was not stopped, with its days."""
         ...

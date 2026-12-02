@@ -32,10 +32,18 @@ class SessionClient(TestClient):
         body = kwargs.get("json")
         match = _USER_IN_PATH.match(path)
         user = match.group(1) if match else body.get("userId") if isinstance(body, dict) else None
-        token = self._token(user) if user and path != "/session" else None
+        if not user or path == "/session":
+            return super().request(method, url, *args, **kwargs)
+        response = self._signed(user, method, url, *args, **kwargs)
+        if response.status_code == 401 and user in self._tokens:
+            # Like the app: an expired token (e.g. a test moved to another day) is renewed once.
+            del self._tokens[user]
+            response = self._signed(user, method, url, *args, **kwargs)
+        return response
+
+    def _signed(self, user: str, method: str, url: Any, *args: Any, **kwargs: Any) -> Any:
+        token = self._token(user)
         if token:
-            kwargs["headers"] = {
-                "Authorization": f"Bearer {token}",
-                **(kwargs.get("headers") or {}),
-            }
+            headers = kwargs.get("headers") or {}
+            kwargs = {**kwargs, "headers": {"Authorization": f"Bearer {token}", **headers}}
         return super().request(method, url, *args, **kwargs)

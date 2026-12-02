@@ -10,13 +10,23 @@ from typing import TYPE_CHECKING
 from boto3.dynamodb.conditions import ConditionBase, Key
 
 from app.adapters.dynamodb.items import (
+    challenge_day_from_item,
+    challenge_from_item,
     profile_from_item,
     recurring_from_item,
     reminder_from_item,
     transaction_from_item,
 )
-from app.adapters.dynamodb.keys import PROFILE_SK, RECUR_PREFIX, REMIND_PREFIX, tx_range, user_pk
-from app.application.ports import ProfileNotFoundError
+from app.adapters.dynamodb.keys import (
+    CHALLENGE_PREFIX,
+    PROFILE_SK,
+    RECUR_PREFIX,
+    REMIND_PREFIX,
+    tx_range,
+    user_pk,
+)
+from app.application.ports import ChallengeRecord, ProfileNotFoundError
+from app.domain.challenge import ChallengeStatus
 from app.domain.models import Profile, RecurringExpense, Reminder, Transaction
 
 if TYPE_CHECKING:
@@ -69,3 +79,21 @@ class DynamoFinanceReader:
         found = [transaction_from_item(i) for i in await asyncio.to_thread(self._query, condition)]
         # Belt and braces: the port promises local dates, whatever offset a record was saved with.
         return [t for t in found if start <= t.local_date <= end]
+
+    async def latest_challenge(self) -> ChallengeRecord | None:
+        items = await self._with_prefix(CHALLENGE_PREFIX)
+        challenges = [
+            challenge_from_item(i)
+            for i in items
+            if i.get("entityType") == "CHALLENGE" and i.get("status") != ChallengeStatus.STOPPED
+        ]
+        if not challenges:
+            return None
+        latest = max(challenges, key=lambda c: c.created_at)
+        days = tuple(
+            challenge_day_from_item(i)
+            for i in items
+            if i.get("entityType") == "CHALLENGE_DAY"
+            and i.get("challengeId") == latest.challenge_id
+        )
+        return ChallengeRecord(latest, days)

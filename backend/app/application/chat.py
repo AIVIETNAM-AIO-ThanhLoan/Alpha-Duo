@@ -16,7 +16,7 @@ from app.application.ports import (
 )
 from app.application.prompt import PromptTemplate, render_system_prompt
 from app.application.reply_filter import tidy_reply
-from app.application.tools import ReminderSuggestion, ToolContext
+from app.application.tools import Suggestion, ToolContext
 
 HISTORY_LIMIT = 20
 TITLE_CHARS = 40
@@ -64,7 +64,7 @@ class ChatReply:
     reply: str
     conversation_id: str
     # Not stored with the request: a replayed duplicate answers without the card.
-    suggestion: ReminderSuggestion | None = None
+    suggestion: Suggestion | None = None
 
 
 def history_turns(messages: Sequence[StoredMessage]) -> list[Turn]:
@@ -105,7 +105,7 @@ class ChatService:
         conversation_id: str | None,
         message: str,
         serious: bool,
-    ) -> tuple[str, ReminderSuggestion | None]:
+    ) -> tuple[str, Suggestion | None]:
         profile = await scope.finance.get_profile()
         history: list[StoredMessage] = []
         if conversation_id is not None:

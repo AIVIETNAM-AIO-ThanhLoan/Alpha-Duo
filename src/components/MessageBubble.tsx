@@ -2,6 +2,7 @@ import type { AlertAction, ChatMessage } from '../types';
 import { formatTime } from '../utils/format';
 import { renderMarkdown } from '../utils/markdown';
 import AlertCard from './AlertCard';
+import ChallengeProposalCard from './ChallengeProposalCard';
 import SuggestedReminderCard from './SuggestedReminderCard';
 import { AssistantAvatar } from './Avatar';
 
@@ -10,9 +11,18 @@ interface Props {
   onAlertAction: (messageId: string, action: AlertAction) => void;
   onCreateSuggested: (message: ChatMessage) => Promise<void>;
   onDismissSuggested: (messageId: string) => void;
+  onStartChallenge: (message: ChatMessage) => Promise<void>;
+  onDismissChallenge: (messageId: string) => void;
 }
 
-export default function MessageBubble({ message, onAlertAction, onCreateSuggested, onDismissSuggested }: Props) {
+export default function MessageBubble({
+  message,
+  onAlertAction,
+  onCreateSuggested,
+  onDismissSuggested,
+  onStartChallenge,
+  onDismissChallenge,
+}: Props) {
   const isUser = message.role === 'user';
   const time = <span className="mt-1 px-1 text-[11px] text-ink-subtle">{formatTime(message.createdAt)}</span>;
 
@@ -37,6 +47,14 @@ export default function MessageBubble({ message, onAlertAction, onCreateSuggeste
           <div className="break-words rounded-2xl rounded-bl-md bg-card px-3.5 py-2.5 text-[15px] leading-relaxed text-ink shadow-sm">
             {renderMarkdown(message.content)}
           </div>
+        )}
+        {message.challengeDraft && (
+          <ChallengeProposalCard
+            draft={message.challengeDraft}
+            state={message.challengeState}
+            onStart={() => onStartChallenge(message)}
+            onDismiss={() => onDismissChallenge(message.id)}
+          />
         )}
         {message.suggestion && (
           <SuggestedReminderCard

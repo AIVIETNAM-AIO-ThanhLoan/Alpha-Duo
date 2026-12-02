@@ -21,3 +21,4 @@
 - **Mặt trái:** gợi ý không được lưu cùng `requestId` của `/chat`. Gửi lại đúng yêu cầu đó nhận câu trả lời cũ nhưng mất thẻ gợi ý.
 - Phản hồi cũ giữ nguyên dạng: `kind` và `suggestedReminder` chỉ xuất hiện khi có giá trị.
 - Chưa có thao tác "đã nhận tiền"; người dùng xoá lời nhắc khi bạn đã trả.
+- **Bổ sung 02/12/2026:** cùng cơ chế dùng cho thử thách tiết kiệm. Tool `savings_challenge` chỉ soạn bản nháp (`ChallengeDraft`); phản hồi `/chat` có `suggestedChallenge`, người dùng bấm "Bắt đầu" thì app gọi `POST /users/{userId}/challenge`.

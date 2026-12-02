@@ -27,6 +27,45 @@ export interface SuggestedReminder {
   kind: 'pay' | 'collect';
 }
 
+/** Bản nháp thử thách trợ lý soạn (`suggestedChallenge` của `POST /chat`). Chưa tạo cho tới khi bấm "Bắt đầu". */
+export interface SuggestedChallenge {
+  title: string;
+  keyword: string;
+  /** null: chuỗi không giới hạn ngày */
+  targetDays: number | null;
+  /** Đồng */
+  dailyAmount: number;
+  /** Đồng; null khi không giới hạn ngày */
+  savedIfComplete: number | null;
+}
+
+export type ChallengeDayResult = 'kept' | 'rescued' | 'missed' | 'pending' | 'upcoming';
+
+/** Thử thách giữ chuỗi, theo `GET /users/{userId}/challenge` (docs/api-contract.md mục 3d). Số do backend tính. */
+export interface Challenge {
+  challengeId: string;
+  title: string;
+  keyword: string;
+  dailyAmount: number;
+  /** null: chuỗi không giới hạn, giữ được bao nhiêu ngày đếm bấy nhiêu */
+  targetDays: number | null;
+  startDate: string;
+  endDate: string | null;
+  phase: 'running' | 'completed' | 'ended';
+  streak: number;
+  bestStreak: number;
+  heldDays: number;
+  savedSoFar: number;
+  savedIfComplete: number | null;
+  daysLeft: number | null;
+  todayStatus: 'kept' | 'missed' | 'pending';
+  rescuesLeft: number;
+  canRescueYesterday: boolean;
+  days: { date: string; result: ChallengeDayResult; amount: number }[];
+  /** Câu chúc ngắn, chỉ có sau khi ghi nhận */
+  message?: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   role: Role;
@@ -40,6 +79,10 @@ export interface ChatMessage {
   /** UUID cố định cho lần tạo lời nhắc từ gợi ý này: bấm hai lần cũng chỉ tạo một */
   suggestionRequestId?: string;
   suggestionState?: 'saved' | 'dismissed';
+  challengeDraft?: SuggestedChallenge;
+  /** UUID cố định cho lần bấm "Bắt đầu": bấm lại sau lỗi mạng cũng chỉ tạo một thử thách */
+  challengeRequestId?: string;
+  challengeState?: 'started' | 'dismissed';
 }
 
 export type MockIntent = 'spending' | 'enough' | 'upcoming' | 'greeting' | 'fallback';
