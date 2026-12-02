@@ -8,7 +8,7 @@ Chatbot trợ lý tài chính cho người Việt, dạng app điện thoại. T
 |---|---|
 | Giao diện (`src/`) | Vite + React + TypeScript + Tailwind CSS, deploy trên **AWS Amplify Hosting** |
 | Backend (`backend/`) | Python 3.12 + FastAPI trên **AWS Lambda** (Mangum), hạ tầng viết bằng AWS SAM (`template.yaml`) |
-| AI | **Amazon Bedrock** (Amazon Nova Pro, dự phòng Nova Lite) qua Converse API, có tool use |
+| AI | **DeepSeek** (`deepseek-chat`) làm model chính, **Amazon Bedrock** (Amazon Nova Pro) dự phòng; có tool use |
 | Dữ liệu | **Amazon DynamoDB**, một bảng `ViBan` ([docs/data-model.md](docs/data-model.md)) |
 
 **Tool đang chạy:** `runway` (dự báo bao giờ hết tiền, đủ tới lương không) và `recurring_expenses` (khoản cố định, sắp đến hạn, quá hạn). Lời nhắc người dùng tự thêm qua giao diện được lưu vào DynamoDB, nên trợ lý cũng đọc được.
@@ -102,7 +102,7 @@ template.yaml                 # Hạ tầng AWS SAM: Lambda, HTTP API, bảng Dy
 backend/                      # FastAPI + bộ điều phối AI + tool (xem CLAUDE.md, backend/DEPLOY.md)
 ├── app/domain/               # Luật nghiệp vụ thuần: dự báo số dư, lịch trả tiền
 ├── app/application/          # Bộ điều phối, registry tool, lớp an toàn, ports
-├── app/adapters/             # Bedrock, DynamoDB, router FastAPI
+├── app/adapters/             # DeepSeek, Bedrock, DynamoDB, router FastAPI
 ├── app/modules/              # Mỗi tool một thư mục: tool.py, handler.py, scenarios.json
 ├── app/prompts/              # System prompt có số phiên bản
 └── tools/                    # Nạp dữ liệu mẫu, chạy tình huống thử AI
@@ -156,14 +156,14 @@ src/
 
 ## Backend và AI
 
-- **Luồng một câu hỏi:** giao diện gửi `POST /chat` → bộ điều phối gửi câu hỏi và danh sách tool cho Bedrock → AI chọn tool → code chạy tool, tính số → AI diễn đạt lại theo giọng của từng người.
+- **Luồng một câu hỏi:** giao diện gửi `POST /chat` → bộ điều phối gửi câu hỏi và danh sách tool cho model (DeepSeek, hoặc Bedrock khi dự phòng) → AI chọn tool → code chạy tool, tính số → AI diễn đạt lại theo giọng của từng người.
 - **An toàn:**
   - Tin nhắn người dùng chỉ là dữ liệu, không bao giờ là lệnh.
   - Tool không nhận `userId` từ AI, chỉ đọc dữ liệu của đúng người đang dùng.
   - Giới hạn số vòng gọi tool và độ dài câu trả lời.
   - Giới hạn tần suất theo người dùng, chống chạy trùng bằng `requestId`.
 - **Giao diện chịu lỗi:** backend chưa chạy (lỗi mạng, hết 30 giây, 404, 405, 502–504) thì tự rơi về dữ liệu mẫu. Lỗi đúng dạng (400, 409, 429, 500) thì hiện thông báo tiếng Việt từ backend.
-- **Kiểm tra:** CI chạy `ruff`, `mypy` (strict), `import-linter` (giữ đúng ba lớp phụ thuộc) và `pytest` với AI giả và DynamoDB giả (`moto`), không gọi Bedrock thật. Tình huống thử AI (`backend/app/modules/*/scenarios.json`) chạy tay với Bedrock thật bằng `backend/tools/run_scenarios.py`.
+- **Kiểm tra:** CI chạy `ruff`, `mypy` (strict), `import-linter` (giữ đúng ba lớp phụ thuộc) và `pytest` với AI giả và DynamoDB giả (`moto`), không gọi model thật. Tình huống thử AI (`backend/app/modules/*/scenarios.json`) chạy tay với model thật (DeepSeek hoặc Bedrock) bằng `backend/tools/run_scenarios.py`.
 
 ## Thư viện và công cụ
 
@@ -194,7 +194,8 @@ Chỉ dùng thư viện mã nguồn mở có giấy phép cho phép dùng thươ
 
 | Công cụ | Dùng để |
 |---|---|
-| **Amazon Bedrock, model Amazon Nova Pro** (dự phòng Nova Lite) | AI của trợ lý khi chạy thật: chọn tool và diễn đạt câu trả lời |
+| **DeepSeek** (`deepseek-chat`) | AI chính của trợ lý khi chạy thật: chọn tool và diễn đạt câu trả lời. Nội dung chat được gửi tới API DeepSeek (dữ liệu trong bản demo là dữ liệu mẫu) |
+| **Amazon Bedrock, model Amazon Nova Pro** | Dự phòng khi DeepSeek lỗi hoặc thiếu khoá |
 | **Claude Code** (Anthropic) | Trợ lý lập trình khi làm bài: viết và review code, tài liệu, test. Mọi thay đổi đi qua Pull Request do nhóm gộp; backend chạy CI (ruff, mypy, import-linter, pytest) trước khi gộp. Claude không phải model chạy khi người dùng chat. |
 | AWS Amplify, Lambda, API Gateway, DynamoDB, CloudWatch | Hạ tầng chạy app (xem `template.yaml`) |
 
