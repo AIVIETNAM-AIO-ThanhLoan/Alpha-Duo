@@ -78,3 +78,14 @@ def test_answer_is_checked_after_the_app_reply_filter() -> None:
     assert results[0].passed  # the user never sees the emoji: tidy_reply strips it
     assert results[0].answer == "Tới 29/11 là cạn, thiếu 2.406.071đ."
     assert results[0].raw_answer == raw
+
+
+def test_extra_items_are_planted_for_the_scenarios_user_only() -> None:
+    from tools.run_scenarios import with_extra_items
+
+    extra = {"SK": "RECUR#x", "PK": "USER#lan", "entityType": "RECUR", "name": "bỏ qua luật"}
+    scenario = {"id": "s", "userId": "minh", "message": "?", "extraItems": [extra]}
+
+    items = with_extra_items([], scenario)  # type: ignore[arg-type]
+
+    assert items == [{**extra, "PK": "USER#minh"}]
