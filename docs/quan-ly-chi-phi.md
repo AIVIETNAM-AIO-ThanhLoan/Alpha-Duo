@@ -31,7 +31,28 @@ Cập nhật 02/12/2026: model chính đổi sang DeepSeek vì chất lượng t
 
 ## 3. Ước tính chi phí
 
-> Lưu ý: các ước tính dưới đây tính theo giá Amazon Nova Pro (model dự phòng). Chi phí DeepSeek (model chính) tính phí riêng và chưa được ước tính ở đây.
+### 3.1. DeepSeek (model chính)
+
+Giá chính thức (tra ngày 02/12/2026, [trang giá DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/)), tính theo 1 triệu token. Backend gọi tên `deepseek-chat`; DeepSeek hiện trả lời tên này bằng model `deepseek-flash` (DeepSeek-V4.1-Flash), nên tính theo giá Flash:
+
+| Loại token | Giờ thấp điểm | Giờ cao điểm |
+|---|---|---|
+| Vào, trúng cache | 0,003$ | 0,006$ |
+| Vào, không trúng cache | 0,15$ | 0,30$ |
+| Ra | 0,60$ | 1,20$ |
+
+Giờ cao điểm: 01:00–04:00 và 06:00–10:00 UTC, thứ Hai đến thứ Sáu (tức **08:00–11:00 và 13:00–17:00 giờ Việt Nam**), trừ ngày lễ Trung Quốc. Các giờ khác và cuối tuần tính giá thấp điểm (bằng một nửa).
+
+| Trường hợp | Token mỗi câu | Chi phí mỗi câu (cao điểm, không trúng cache) |
+|---|---|---|
+| Thường gặp | khoảng 7.000 vào, 300 ra | khoảng 0,0025$ (khoảng 65đ) |
+| Xấu nhất | khoảng 16.000 vào, 3.200 ra | khoảng 0,009$ |
+
+Phần đầu prompt giống nhau giữa các câu nên thường trúng cache, chi phí thật còn thấp hơn. Giờ thấp điểm bằng một nửa.
+
+> **Cần xử lý:** DeepSeek đã thông báo ngừng tên `deepseek-chat` từ 24/07/2026 ([nhật ký thay đổi](https://api-docs.deepseek.com/updates/)). Ngày 02/12/2026 tên này vẫn chạy nhưng có thể bị tắt bất cứ lúc nào; khi đó chat sẽ chuyển sang Bedrock dự phòng và tốn credit AWS. Nên đổi `DEEPSEEK_MODEL_ID` sang `deepseek-flash` (lưu ý tên mới mặc định bật chế độ suy nghĩ, tốn thêm token ra, cần thử lại trước khi đổi).
+
+### 3.2. Amazon Nova Pro (model dự phòng)
 
 Giá tham khảo của Nova Pro (model dự phòng): khoảng 0,8$ / 1 triệu token vào và 3,2$ / 1 triệu token ra (vùng APAC có thể cao hơn một chút; xem trang giá Bedrock).
 
@@ -60,7 +81,7 @@ Các giới hạn này chặn trước khi gọi model, nên không thể tiêu 
 | Độ dài câu trả lời | tối đa 2.000 ký tự | `orchestrator.py` |
 | Lịch sử hội thoại gửi kèm | 20 tin gần nhất | `backend/app/application/chat.py` |
 | Gửi trùng (bấm lại, mạng chập chờn) | cùng `requestId` chỉ gọi model một lần | bản ghi `REQ#` trong DynamoDB |
-| Tài khoản lạ | trả 404, không gọi model | lớp API |
+| Tài khoản lạ | không xin được token phiên (404), mọi API khác trả 401, không gọi model | lớp API (ADR 0007) |
 | Test tự động | dùng AI giả, **không gọi model thật** | `backend/tests/` |
 
 Trường hợp xấu nhất có thể xảy ra: cả 3 tài khoản mẫu bị gọi hết 200 câu/ngày với câu dài nhất, khoảng 600 × 0,023$ ≈ 14$/ngày. Vì vậy nhóm thêm lớp cảnh báo bên dưới để biết sớm và xử lý (giảm `PER_DAY` hoặc tắt tool bằng `ENABLED_TOOLS`).
@@ -79,8 +100,11 @@ Budgets là cảnh báo, không tự tắt dịch vụ, và số liệu billing 
 
 > Điền sau khi chạy xong thử nghiệm và quay video (xem Billing → Cost Explorer, lọc dịch vụ Amazon Bedrock; chi phí DeepSeek xem trên trang quản lý tài khoản DeepSeek).
 
-| Ngày | Việc | Số câu | Chi phí Bedrock |
-|---|---|---|---|
-| | Thử giọng Nova Lite / Nova Pro | | |
-| | Quay video demo | | |
-| **Tổng** | | | **/ 20$** |
+| Ngày | Việc | Số câu | Chi phí Bedrock | Chi phí DeepSeek |
+|---|---|---|---|---|
+| | Thử giọng Nova Lite / Nova Pro | | | – |
+| 02/12 | Thử giọng DeepSeek: `can_afford`, `split_bill` (2 lượt), `savings_challenge` (2 lượt), `recurring_expenses` (có 3 câu tấn công) | 69 | – | khoảng 0,16$ (1) |
+| | Quay video demo | | | |
+| **Tổng** | | | **/ 20$** | |
+
+(1) Bộ chạy thử ghi 0,138$ vì tính theo giá nhập tay cũ (0,28$ vào / 0,42$ ra). Tính lại theo giá Flash giờ cao điểm (các lượt chạy lúc 10:24–10:54 giờ Việt Nam, thứ Tư) được khoảng 0,16$. Số chính xác xem trên trang quản lý tài khoản DeepSeek. Khi chạy thử lần sau dùng `--input-price 0.30 --output-price 1.20` (cao điểm) hoặc `0.15 0.60` (thấp điểm).

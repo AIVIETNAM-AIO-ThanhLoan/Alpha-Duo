@@ -11,7 +11,7 @@ Chatbot trợ lý tài chính cho người Việt, dạng app điện thoại. T
 | AI | **DeepSeek** (`deepseek-chat`) làm model chính, **Amazon Bedrock** (Amazon Nova Pro) dự phòng; có tool use |
 | Dữ liệu | **Amazon DynamoDB**, một bảng `ViBan` ([docs/data-model.md](docs/data-model.md)) |
 
-**Tool đang chạy:** `runway` (dự báo bao giờ hết tiền, đủ tới lương không) và `recurring_expenses` (khoản cố định, sắp đến hạn, quá hạn). Lời nhắc người dùng tự thêm qua giao diện được lưu vào DynamoDB, nên trợ lý cũng đọc được.
+**Tool:** `runway` (dự báo bao giờ hết tiền, đủ tới lương không), `recurring_expenses` (khoản cố định, sắp đến hạn, quá hạn), `can_afford` (mua một món có còn đủ tới lương không), `split_bill` (chia tiền nhóm, gợi ý lời nhắc đòi tiền) và `savings_challenge` (thử thách tiết kiệm giữ chuỗi). Tool nào chạy do `ENABLED_TOOLS` quyết định. Lời nhắc người dùng tự thêm qua giao diện được lưu vào DynamoDB, nên trợ lý cũng đọc được.
 
 **Tài liệu:** hợp đồng API [docs/api-contract.md](docs/api-contract.md) · deploy backend [backend/DEPLOY.md](backend/DEPLOY.md) · quản lý ngân sách 20$ [docs/quan-ly-chi-phi.md](docs/quan-ly-chi-phi.md) · tài khoản mẫu [docs/sample-personas.md](docs/sample-personas.md) · phân công [docs/PHAN-CONG.md](docs/PHAN-CONG.md) · quyết định kiến trúc [docs/adr/](docs/adr/).
 
