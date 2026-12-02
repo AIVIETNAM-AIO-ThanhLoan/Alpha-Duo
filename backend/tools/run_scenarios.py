@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import pkgutil
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
@@ -75,6 +76,11 @@ def load_scenarios(tool: str | None) -> list[Scenario]:
     if not path.exists():
         raise ScenarioError(f"no scenarios for tool {tool!r}")
     return _read(path) + [s for s in common if tool in s["auto"].get("toolsCalled", [])]
+
+
+def all_tools() -> list[str]:
+    """Every tool package under app/modules: scenarios test routing between all of them."""
+    return sorted(m.name for m in pkgutil.iter_modules(tool_modules.__path__) if m.ispkg)
 
 
 @dataclass(frozen=True)
@@ -148,10 +154,7 @@ async def run(
     today = date.fromisoformat(expected["today"])
     orchestrator = Orchestrator(
         model,
-        discover(
-            tool_modules,
-            ["runway", "recurring_expenses", "can_afford", "split_bill", "savings_challenge"],
-        ),
+        discover(tool_modules, all_tools()),
     )
     template = read_system_prompt("v1")
     results: list[Result] = []

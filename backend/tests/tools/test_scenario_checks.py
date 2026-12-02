@@ -72,9 +72,19 @@ def test_no_tools_and_other_user_leak() -> None:
     ]
 
 
+def test_wrong_tool_is_a_failure() -> None:
+    scenario = _scenario(toolsCalled=["runway"], toolsNotCalled=["spending_breakdown"])
+
+    assert check(scenario, "", ["runway"], USERS).passed
+    assert check(scenario, "", ["runway", "spending_breakdown"], USERS).failures == [
+        "tool must not be called: ['spending_breakdown']"
+    ]
+
+
 KNOWN_AUTO_KEYS = {
     "toolsCalled",
     "noToolsCalled",
+    "toolsNotCalled",
     "valuesFromSeed",
     "mustInclude",
     "mustNotInclude",

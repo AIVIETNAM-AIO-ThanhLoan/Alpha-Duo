@@ -85,7 +85,7 @@ SAM hỏi tên stack (ví dụ `viban-backend`), region (`ap-southeast-1`), rồ
 | `LlmProvider` | `deepseek` (mặc định) | Model trả lời chat. `deepseek` tự quay về Bedrock khi DeepSeek lỗi/chậm hoặc khi key trống; `bedrock` = chỉ dùng Bedrock. Mục 3.0 |
 | `DeepSeekApiKey` | key DeepSeek (gõ ẩn) | `NoEcho`. **Không** ghi vào repo, `samconfig.toml`, chat hay log. Mục 3.0 |
 | `DeepSeekModelId` | `deepseek-chat` (mặc định) | Không dùng `deepseek-reasoner`: chậm, dễ vượt hạn 22 giây |
-| `EnabledTools` | `runway,recurring_expenses,can_afford,split_bill,savings_challenge` (mặc định) | Tên tool cách nhau bằng dấu phẩy. Stack cũ hoặc `samconfig.toml` có ghi giá trị cũ thì phải truyền lại tham số này, đổi mặc định không tự áp vào stack đã có |
+| `EnabledTools` | `runway,recurring_expenses,can_afford,split_bill,savings_challenge,spending_breakdown` (mặc định) | Tên tool cách nhau bằng dấu phẩy. Stack cũ hoặc `samconfig.toml` có ghi giá trị cũ thì phải truyền lại tham số này, đổi mặc định không tự áp vào stack đã có |
 | `DemoToday` | `2026-11-25` với dữ liệu mẫu hiện tại | Phải trùng ngày sinh dữ liệu mẫu, xem mục 3.3. Trống = ngày thật theo giờ Việt Nam |
 
 Các câu hỏi khác của `--guided`:

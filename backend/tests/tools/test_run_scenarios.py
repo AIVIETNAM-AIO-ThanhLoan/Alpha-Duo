@@ -5,7 +5,7 @@ import pytest
 
 from app.application.llm import LlmReply, Text, ToolCall
 from tests.fakes import ScriptedModel
-from tools.run_scenarios import Pricing, ScenarioError, load_scenarios, main, run
+from tools.run_scenarios import Pricing, ScenarioError, all_tools, load_scenarios, main, run
 
 PRICING = Pricing(Decimal("0.80"), Decimal("4.00"))
 SCENARIO = {
@@ -89,3 +89,14 @@ def test_extra_items_are_planted_for_the_scenarios_user_only() -> None:
     items = with_extra_items([], scenario)  # type: ignore[arg-type]
 
     assert items == [{**extra, "PK": "USER#minh"}]
+
+
+def test_scenarios_run_with_every_tool_so_wrong_routing_shows() -> None:
+    assert set(all_tools()) >= {
+        "runway",
+        "recurring_expenses",
+        "can_afford",
+        "split_bill",
+        "savings_challenge",
+        "spending_breakdown",
+    }

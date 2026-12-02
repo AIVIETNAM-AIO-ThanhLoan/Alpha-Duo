@@ -48,7 +48,7 @@ Parameters:
     Description: DeepSeek model (DEEPSEEK_MODEL_ID)
   EnabledTools:
     Type: String
-    Default: runway,recurring_expenses,can_afford,split_bill,savings_challenge
+    Default: runway,recurring_expenses,can_afford,split_bill,savings_challenge,spending_breakdown
     Description: Comma-separated tool names to register (ENABLED_TOOLS)
   DemoToday:
     Type: String
