@@ -1,7 +1,7 @@
 # ADR 0003: Dùng Amazon Nova Pro làm model chạy thật
 
 - Ngày ghi: 30/11/2026
-- Trạng thái: đang áp dụng
+- Trạng thái: accepted một phần: model chính đã đổi sang DeepSeek, xem ADR 0008; Amazon Nova Pro vẫn là dự phòng
 
 ## Bối cảnh
 
