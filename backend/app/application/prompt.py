@@ -21,7 +21,10 @@ MAX_FIELD_CHARS = 40
 
 HUMOR_BY_TONE = {Tone.CASUAL: 3, Tone.NEUTRAL: 1, Tone.POLITE: 1}
 EMOJI_RULE = {True: "dùng emoji thoải mái", False: "0 đến 1 emoji"}
-SLANG_RULE = {True: "được viết tắt, lóng nhẹ", False: "không viết tắt, không lóng"}
+SLANG_RULE = {
+    True: "giọng Gen Z vui, lóng nhẹ nhưng viết đủ chữ, không viết tắt (ko, k, r, đc, hong)",
+    False: "không viết tắt, không lóng",
+}
 
 _PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
 _COMMENT = re.compile(r"<!--.*?-->", re.S)

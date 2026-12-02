@@ -44,7 +44,7 @@ def test_minh_gets_gen_z_style_and_co_ha_polite_style() -> None:
     co_ha = _profile_block(render_system_prompt(template, seed_user("co-ha").profile, False).user)
 
     assert "Tên gọi: Minh" in minh and "Mức đùa: 3" in minh
-    assert "dùng emoji thoải mái" in minh and "được viết tắt, lóng nhẹ" in minh
+    assert "dùng emoji thoải mái" in minh and "lóng nhẹ nhưng viết đủ chữ, không viết tắt" in minh
     assert "con - cô" in co_ha and "Mức đùa: 1" in co_ha
     assert "không viết tắt, không lóng" in co_ha
 

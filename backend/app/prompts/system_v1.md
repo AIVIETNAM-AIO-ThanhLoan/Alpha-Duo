@@ -20,7 +20,7 @@ Chỗ trống và nguồn dữ liệu:
 | {addressing}      | writingStyle.addressing                          | Dạng "trợ lý tự xưng - gọi người dùng": "mình - bạn", "tôi - bạn", "con - cô" |
 | {humor_level}     | writingStyle.tone: casual→3, neutral→1, polite→1 | Tạm suy ra từ tone; sau có thể thêm thuộc tính riêng humorLevel |
 | {emoji_rule}      | writingStyle.usesEmoji                           | true → "dùng emoji thoải mái"; false → "0 đến 1 emoji"        |
-| {slang_rule}      | writingStyle.usesAbbreviations                   | true → "được viết tắt, lóng nhẹ"; false → "không viết tắt, không lóng" |
+| {slang_rule}      | writingStyle.usesAbbreviations                   | true → "giọng Gen Z vui, lóng nhẹ nhưng viết đủ chữ, không viết tắt"; false → "không viết tắt, không lóng" |
 | {typical_phrases} | writingStyle.typicalPhrases                      | Tối đa 5 cụm, mỗi cụm ≤ 30 ký tự                              |
 | {serious}         | trường `serious` của POST /chat                  | "true" hoặc "false"                                           |
 
