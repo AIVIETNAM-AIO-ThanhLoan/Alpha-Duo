@@ -75,3 +75,89 @@ def test_numbers_or_user_from_the_ai_are_rejected(raw: dict[str, object]) -> Non
 
     assert not result.ok
     assert "Invalid input" in str(result.content["error"])
+
+
+def test_what_if_daily_spend_is_computed_by_code() -> None:
+    content = _call("lan", {"dailySpend": 100_000}).content
+
+    assert content["whatIf"] is True
+    assert content["dailyVariable"] == 100_000
+    assert content["averageDailySpend"] == expectations()["users"]["lan"]["dailyVariable"]
+    # 13.901.775 - 6.400.000 fixed - 15 x 100.000
+    assert content["shortfallAtPayday"] == 6_001_775
+    assert content["spendLabel"].startswith(
+        "Tính với mức tiêu 100.000đ mỗi ngày; thực tế đang tiêu"
+    )
+    assert content["shortfallLabel"] == "Dự kiến còn 6.001.775đ khi tới ngày lương"
+
+
+def test_without_daily_spend_the_label_says_real_spending() -> None:
+    content = _call("minh", {}).content
+
+    assert content["whatIf"] is False
+    assert content["spendLabel"] == (
+        "Tính với mức tiêu hiện tại: 77.857đ mỗi ngày (trung bình 28 ngày gần nhất)"
+    )
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [{"dailySpend": -1}, {"dailySpend": "100k"}, {"dailySpend": 1.5}, {"dailySpend": 50_000_001}],
+)
+def test_bad_daily_spend_is_a_tool_error_not_a_crash(raw: dict[str, object]) -> None:
+    result = _call("lan", raw)
+
+    assert not result.ok
+    assert "dailySpend" in str(result.content["error"])
+
+
+def test_schema_sent_to_the_model_is_a_plain_optional_integer() -> None:
+    tool = discover(app.modules, ["runway"])["runway"]
+
+    prop = tool.input_schema["properties"]["dailySpend"]
+
+    assert prop["type"] == "integer" and prop["minimum"] == 0 and "anyOf" not in prop
+    assert "dailySpend" not in tool.input_schema.get("required", [])
+
+
+# (balance - fixed expenses before payday) // days to payday, the same as the summary card:
+# lan (13.901.775 - 6.400.000) // 15, co-ha (3.691.780 - 2.650.000) // 10; minh is short
+# 272.499 - 1.900.000 even without spending. Nothing is spent on 25/11 in the seed.
+@pytest.mark.parametrize(
+    ("user_id", "daily", "short", "label"),
+    [
+        (
+            "lan",
+            500_118,
+            0,
+            "Mỗi ngày tiêu tối đa 500.118đ (ngoài các khoản cố định) thì đủ tới lương 10/12; "
+            "hôm nay còn tiêu được 500.118đ",
+        ),
+        (
+            "co-ha",
+            104_178,
+            0,
+            "Mỗi ngày tiêu tối đa 104.178đ (ngoài các khoản cố định) thì đủ tới lương 05/12; "
+            "hôm nay còn tiêu được 104.178đ",
+        ),
+        ("minh", 0, 1_627_501, "Kể cả không tiêu gì vẫn thiếu 1.627.501đ tới lương 05/12"),
+    ],
+)
+def test_daily_budget_answers_how_much_per_day(
+    user_id: str, daily: int, short: int, label: str
+) -> None:
+    content = _call(user_id, {}).content
+
+    assert (content["safeDailySpend"], content["shortEvenIfNoSpending"]) == (daily, short)
+    assert content["dailyBudgetLabel"] == label
+
+
+def test_daily_budget_does_not_move_with_a_what_if() -> None:
+    real = _call("lan", {}).content
+    what_if = _call("lan", {"dailySpend": 50_000}).content
+
+    assert what_if["safeDailySpend"] == real["safeDailySpend"]
+    assert (
+        what_if["brokeLabel"] != real["brokeLabel"]
+        or what_if["shortfallLabel"] != real["shortfallLabel"]
+    )

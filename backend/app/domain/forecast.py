@@ -11,6 +11,8 @@ from app.domain.models import Profile, RecurringExpense, Transaction, TxType
 from app.domain.schedule import is_due, next_payday, payable
 
 VARIABLE_WINDOW_DAYS = 28
+# Upper bound for a what-if daily spend: 50 million dong a day is far above any real user.
+MAX_DAILY_SPEND = 50_000_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +38,11 @@ class RunwayForecast:
     spent_this_month: int
     # Today (current balance, nothing due) then each day through payday, before the salary.
     days: tuple[DayBalance, ...] = ()
+    # Real average non-recurring spend per day over the last 28 days. Differs from
+    # daily_variable only when the forecast was run with a what-if daily spend.
+    average_daily_variable: int = 0
+    # True when daily_variable is the user's what-if amount, not the real average.
+    what_if: bool = False
 
     @property
     def enough(self) -> bool:
@@ -122,13 +129,18 @@ def forecast_runway(
     expenses: Sequence[RecurringExpense],
     transactions: Sequence[Transaction],
     today: date,
+    daily_spend: int | None = None,
 ) -> RunwayForecast:
     """Simulate each day from tomorrow through payday, before the salary arrives.
 
     Expenses due today count as already paid. Money others owe the user (COLLECT
-    reminders) is left out: it may never arrive.
+    reminders) is left out: it may never arrive. `daily_spend` replaces the 28-day average of
+    non-recurring spending for a what-if ("if I spend 100k a day"); None uses the average.
     """
-    variable = daily_variable(transactions, today)
+    if daily_spend is not None and daily_spend < 0:
+        raise ValueError("daily_spend must not be negative")
+    average = daily_variable(transactions, today)
+    variable = average if daily_spend is None else daily_spend
     payday = next_payday(profile.payday, today)
     days = daily_balances(profile.balance, variable, payable(expenses), today, payday)
     run_out = next((d.day for d in days[1:] if d.balance < 0), None)
@@ -143,6 +155,8 @@ def forecast_runway(
         shortfall_at_payday=days[-1].balance,
         spent_this_month=spent_this_month(transactions, today),
         days=days,
+        average_daily_variable=average,
+        what_if=daily_spend is not None,
     )
 
 

@@ -117,3 +117,36 @@ def test_spending_the_allowance_every_day_lasts_until_payday(user_id: str) -> No
     left = f.balance - allowance.fixed_before_payday - allowance.safe_daily_spend * f.days_to_payday
 
     assert 0 <= left < f.days_to_payday
+
+
+def test_what_if_daily_spend_replaces_the_average_only() -> None:
+    user = seed_user("lan")
+    real = forecast_runway(user.profile, user.expenses, user.transactions, seed_today())
+
+    f = forecast_runway(user.profile, user.expenses, user.transactions, seed_today(), 1_000_000)
+
+    assert f.what_if and not real.what_if
+    assert f.daily_variable == 1_000_000
+    assert f.average_daily_variable == real.average_daily_variable == real.daily_variable
+    # 13.901.775 - 6.400.000 fixed - 15 x 1.000.000
+    assert f.shortfall_at_payday == -7_498_225
+    assert f.run_out_date is not None and f.balance == real.balance
+
+
+def test_what_if_equal_to_the_average_gives_the_same_numbers() -> None:
+    user = seed_user("minh")
+    real = forecast_runway(user.profile, user.expenses, user.transactions, seed_today())
+
+    f = forecast_runway(
+        user.profile, user.expenses, user.transactions, seed_today(), real.daily_variable
+    )
+
+    assert (f.run_out_date, f.shortfall_at_payday) == (real.run_out_date, real.shortfall_at_payday)
+    assert f.days == real.days
+
+
+def test_negative_what_if_is_refused() -> None:
+    user = seed_user("minh")
+
+    with pytest.raises(ValueError):
+        forecast_runway(user.profile, user.expenses, user.transactions, seed_today(), -1)
