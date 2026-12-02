@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from app.domain.models import Profile, RecurringExpense, Transaction, TxType
-from app.domain.schedule import is_due, next_payday
+from app.domain.schedule import is_due, next_payday, payable
 
 VARIABLE_WINDOW_DAYS = 28
 
@@ -125,11 +125,12 @@ def forecast_runway(
 ) -> RunwayForecast:
     """Simulate each day from tomorrow through payday, before the salary arrives.
 
-    Expenses due today count as already paid.
+    Expenses due today count as already paid. Money others owe the user (COLLECT
+    reminders) is left out: it may never arrive.
     """
     variable = daily_variable(transactions, today)
     payday = next_payday(profile.payday, today)
-    days = daily_balances(profile.balance, variable, expenses, today, payday)
+    days = daily_balances(profile.balance, variable, payable(expenses), today, payday)
     run_out = next((d.day for d in days[1:] if d.balance < 0), None)
     return RunwayForecast(
         balance=profile.balance,

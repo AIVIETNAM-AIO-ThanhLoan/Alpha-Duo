@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from app.domain.models import (
     Cycle,
+    ExpenseKind,
     RecurringExpense,
     Reminder,
     ReminderStatus,
@@ -21,6 +22,7 @@ class DuePayment:
     name: str
     due_date: date
     amount: int
+    kind: ExpenseKind = ExpenseKind.PAY
 
 
 def clamp_day(year: int, month: int, day: int) -> date:
@@ -56,7 +58,9 @@ def upcoming(
     for offset in range(1, days + 1):
         day = today + timedelta(days=offset)
         result.extend(
-            DuePayment(e.recur_id, e.name, day, e.amount) for e in expense_list if is_due(e, day)
+            DuePayment(e.recur_id, e.name, day, e.amount, e.kind)
+            for e in expense_list
+            if is_due(e, day)
         )
     return result
 
@@ -72,7 +76,7 @@ def due_today_unpaid(
         t.recur_id for t in transactions if t.type is TxType.EXPENSE and t.local_date == today
     } | {r.recur_id for r in reminders if r.status is ReminderStatus.DONE and r.due_date == today}
     return [
-        DuePayment(e.recur_id, e.name, today, e.amount)
+        DuePayment(e.recur_id, e.name, today, e.amount, e.kind)
         for e in expenses
         if is_due(e, today) and e.recur_id not in settled
     ]
@@ -97,9 +101,9 @@ def overdue_payments(
         if e is None:
             result.append(DuePayment(r.recur_id, r.recur_id, r.due_date, r.amount))
         elif e.active and not (e.starts_on and r.due_date < e.starts_on):
-            result.append(DuePayment(e.recur_id, e.name, r.due_date, e.amount))
+            result.append(DuePayment(e.recur_id, e.name, r.due_date, e.amount, e.kind))
     result.extend(
-        DuePayment(e.recur_id, e.name, e.due_date, e.amount)
+        DuePayment(e.recur_id, e.name, e.due_date, e.amount, e.kind)
         for e in by_id.values()
         if e.active and e.cycle is Cycle.ONCE and e.due_date and e.due_date < today
     )
@@ -108,4 +112,9 @@ def overdue_payments(
 
 def monthly_fixed_total(expenses: Iterable[RecurringExpense]) -> int:
     """Active monthly expenses only; weekly ones are listed separately, never converted."""
-    return sum(e.amount for e in expenses if e.active and e.cycle is Cycle.MONTHLY)
+    return sum(e.amount for e in payable(expenses) if e.active and e.cycle is Cycle.MONTHLY)
+
+
+def payable(expenses: Iterable[RecurringExpense]) -> list[RecurringExpense]:
+    """Only money the user pays out; what friends owe (COLLECT) never lowers a forecast."""
+    return [e for e in expenses if e.kind is ExpenseKind.PAY]

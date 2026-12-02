@@ -12,6 +12,7 @@ from datetime import datetime
 
 from app.application.chat import Clock, business_now
 from app.application.ports import FinanceReader
+from app.domain.models import ExpenseKind
 from app.domain.schedule import DuePayment, due_today_unpaid, overdue_payments, upcoming
 
 
@@ -24,7 +25,8 @@ class ReminderCard:
 
     @property
     def upcoming_total(self) -> int:
-        return sum(p.amount for p in self.upcoming)
+        # Only what the user pays out; money to collect from friends is not a cost.
+        return sum(p.amount for p in self.upcoming if p.kind is ExpenseKind.PAY)
 
 
 class ReminderService:

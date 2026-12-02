@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SeedPayment } from '../data/seed';
 import { createReminder, deleteReminder, fetchReminders, updateReminder, type NewReminder } from '../services/reminderService';
-import type { DataSource } from '../types';
+import type { DataSource, SuggestedReminder } from '../types';
 import { pickReminders, type ReminderView } from '../utils/reminders';
 
 interface RemindersState {
@@ -69,6 +69,16 @@ export function useReminders(userId: string, onChanged: () => void) {
     [userId, editing, onChanged],
   );
 
+  /** Tạo lời nhắc từ gợi ý của trợ lý (người dùng đã bấm nút). Lỗi được ném ra cho thẻ gợi ý hiện. */
+  const addSuggested = useCallback(
+    async (s: SuggestedReminder, requestId: string) => {
+      const item = await createReminder(userId, { ...s, repeat: 'none' }, requestId);
+      setReminders((r) => r && put(r, `${item.recurId}#${item.dueDate}`, item));
+      onChanged();
+    },
+    [userId, onChanged],
+  );
+
   return {
     /** null khi đang tải */
     data: reminders,
@@ -81,5 +91,6 @@ export function useReminders(userId: string, onChanged: () => void) {
     closeSheet: useCallback(() => setSheet(null), []),
     save,
     remove,
+    addSuggested,
   };
 }

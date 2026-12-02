@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from app.domain.models import (
     Cycle,
+    ExpenseKind,
     InvalidRecordError,
     Profile,
     RecurringExpense,
@@ -102,6 +103,8 @@ def recurring_from_item(item: Item) -> RecurringExpense:
         active=item.get("active", True) is True,
         due_date=_optional_date(item, "dueDate"),
         starts_on=_optional_date(item, "startsOn"),
+        # Optional attribute: records written before it existed are things to pay.
+        kind=ExpenseKind(_optional_str(item, "kind") or ExpenseKind.PAY),
     )
 
 

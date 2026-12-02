@@ -4,7 +4,8 @@
  */
 import { APP_CONFIG } from '../config';
 import { getAccount } from '../data/personas';
-import type { DataSource, MockIntent, MockReplyKey } from '../types';
+import type { DataSource, MockIntent, MockReplyKey, SuggestedReminder } from '../types';
+import { parseSuggestion } from '../utils/suggestion';
 import { getSeedStats } from '../data/seed';
 import { fillReply } from '../utils/finance';
 import { ApiError, ApiUnavailableError, userRequest, newRequestId } from './apiClient';
@@ -20,12 +21,14 @@ export interface ChatResult {
   reply: string;
   conversationId: string | null;
   source: DataSource;
+  suggestion?: SuggestedReminder;
 }
 
 interface ChatApiResponse {
   reply: string;
   conversationId: string;
   requestId: string;
+  suggestedReminder?: unknown;
 }
 
 export async function sendMessage(input: SendMessageInput): Promise<ChatResult> {
@@ -53,7 +56,7 @@ async function callChatApi(input: SendMessageInput): Promise<ChatResult> {
   if (typeof data?.reply !== 'string' || typeof data.conversationId !== 'string') {
     throw new ApiError(200, 'INTERNAL', 'Trợ lý trả lời sai định dạng, bạn thử lại nhé.');
   }
-  return { reply: data.reply, conversationId: data.conversationId, source: 'api' };
+  return { reply: data.reply, conversationId: data.conversationId, source: 'api', suggestion: parseSuggestion(data.suggestedReminder) };
 }
 
 // ---------- Mock: chỉ dùng khi chưa có backend ----------

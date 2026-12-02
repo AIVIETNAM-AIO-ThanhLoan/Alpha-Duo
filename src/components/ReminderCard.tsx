@@ -27,7 +27,8 @@ export default function ReminderCard({ persona, reminders, paid, onPaid, onEdit 
   if (reminders.length === 0) return null;
 
   const open = reminders.filter((r) => !paid.has(r.key));
-  const hasOverdue = open.some((r) => r.status === 'overdue');
+  // Bạn bè trả trễ không phải tin xấu về tiền của người dùng: không đổi thẻ sang màu cảnh báo.
+  const hasOverdue = open.some((r) => r.status === 'overdue' && r.kind !== 'collect');
   const shown = expanded ? open : open.slice(0, VISIBLE_ROWS);
   const hidden = open.length - shown.length;
   const money = (n: number) => (persona.moneyUnit === 'đ' ? formatVND(n) : `${new Intl.NumberFormat('vi-VN').format(n)} đồng`);
@@ -64,7 +65,14 @@ export default function ReminderCard({ persona, reminders, paid, onPaid, onEdit 
                   aria-label={`Sửa hoặc xoá ${r.name}`}
                   className="-my-1 min-w-0 flex-1 rounded-lg py-1 text-left transition hover:bg-surface"
                 >
-                  <p className="truncate text-[14px] font-semibold text-ink">{r.name}</p>
+                  <p className="flex items-center gap-1.5 text-[14px] font-semibold text-ink">
+                    {r.kind === 'collect' && (
+                      <span className="shrink-0 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        Đòi tiền
+                      </span>
+                    )}
+                    <span className="truncate">{r.name}</span>
+                  </p>
                   <p className="text-[12px]">
                     <span className={r.status === 'overdue' ? 'font-semibold text-red-600 dark:text-red-300' : r.daysLeft <= 1 ? 'font-semibold text-warn-600 dark:text-orange-300' : 'text-ink-muted'}>
                       {dueLabel(r)}
@@ -72,14 +80,17 @@ export default function ReminderCard({ persona, reminders, paid, onPaid, onEdit 
                     <span className="text-ink-subtle"> · {shortDate(r.dueDate)}</span>
                   </p>
                 </button>
-                <span className="shrink-0 text-[14px] font-bold text-ink">{money(r.amount)}</span>
+                <span className={`shrink-0 text-[14px] font-bold ${r.kind === 'collect' ? 'text-emerald-600 dark:text-emerald-300' : 'text-ink'}`}>
+                  {r.kind === 'collect' ? '+' : ''}
+                  {money(r.amount)}
+                </span>
                 <button
                   type="button"
                   onClick={() => onPaid(r.key)}
-                  aria-label={`Đánh dấu đã trả ${r.name}`}
+                  aria-label={`Đánh dấu ${r.kind === 'collect' ? 'đã nhận' : 'đã trả'} ${r.name}`}
                   className="shrink-0 rounded-lg bg-brand-soft px-2.5 py-1.5 text-[12px] font-semibold text-brand-fg transition hover:bg-brand-softer active:scale-[0.97]"
                 >
-                  Đã trả
+                  {r.kind === 'collect' ? 'Đã nhận' : 'Đã trả'}
                 </button>
               </li>
             ))}

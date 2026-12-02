@@ -13,7 +13,7 @@ from app.application.llm import (
     ToolSpec,
     Turn,
 )
-from app.application.tools import BoundTool, ToolContext, ToolResult
+from app.application.tools import BoundTool, ReminderSuggestion, ToolContext, ToolResult
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,8 @@ class Answer:
     tools_called: tuple[str, ...]
     input_tokens: int
     output_tokens: int
+    # From the last tool run that proposed a reminder; the app asks the user before saving.
+    suggestion: ReminderSuggestion | None = None
 
 
 # Some models (e.g. Amazon Nova) write their reasoning into the visible text.
@@ -69,6 +71,7 @@ class _ToolRunner:
         self._ctx = ctx
         self._done: dict[tuple[str, str], ToolResult] = {}
         self._runs = 0
+        self.suggestion: ReminderSuggestion | None = None
 
     async def _result(self, call: ToolCall) -> ToolResult:
         tool = self._tools.get(call.name)
@@ -89,6 +92,8 @@ class _ToolRunner:
 
     async def run(self, call: ToolCall) -> ToolReturn:
         result = await self._result(call)
+        if result.suggestion is not None:
+            self.suggestion = result.suggestion
         return ToolReturn(call.call_id, result.ok, result.content)
 
 
@@ -131,7 +136,9 @@ class Orchestrator:
             calls = [b for b in reply.blocks if isinstance(b, ToolCall)]
             if not calls:
                 text = "".join(b.text for b in reply.blocks if isinstance(b, Text))
-                return Answer(_visible_reply(text), tuple(called), tokens_in, tokens_out)
+                return Answer(
+                    _visible_reply(text), tuple(called), tokens_in, tokens_out, runner.suggestion
+                )
             turns.append(Turn("assistant", reply.blocks))
             returns = [await runner.run(call) for call in calls]
             called.extend(call.name for call in calls)

@@ -35,6 +35,8 @@ export interface NewReminder {
   /** YYYY-MM-DD */
   dueDate: string;
   repeat: 'none' | 'monthly';
+  /** `collect` = đòi tiền bạn bè: hiện trên thẻ nhắc, không trừ vào dự báo. Mặc định `pay`. */
+  kind?: 'pay' | 'collect';
 }
 
 const SAVE_FAILED = 'Chưa lưu được vì không kết nối được máy chủ, bạn thử lại sau nhé.';
@@ -57,8 +59,9 @@ export async function createReminder(userId: string, input: NewReminder, request
       body: { requestId, ...input },
     });
   } catch (err) {
-    const { name, amount, dueDate } = input;
-    return offline(err, { recurId: `local-${requestId}`, name, amount, dueDate });
+    const { name, amount, dueDate, kind } = input;
+    const local: SeedPayment = { recurId: `local-${requestId}`, name, amount, dueDate };
+    return offline(err, kind === 'collect' ? { ...local, kind } : local);
   }
 }
 

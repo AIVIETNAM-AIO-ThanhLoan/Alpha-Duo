@@ -143,7 +143,8 @@ async def run(
     expected = json.loads((SCRIPTS / "seed-expectations.json").read_text(encoding="utf-8"))
     today = date.fromisoformat(expected["today"])
     orchestrator = Orchestrator(
-        model, discover(tool_modules, ["runway", "recurring_expenses", "can_afford"])
+        model,
+        discover(tool_modules, ["runway", "recurring_expenses", "can_afford", "split_bill"]),
     )
     template = read_system_prompt("v1")
     results: list[Result] = []

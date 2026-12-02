@@ -8,6 +8,7 @@ from typing import Literal, Protocol, runtime_checkable
 from pydantic import BaseModel, ValidationError
 
 from app.application.ports import FinanceReader
+from app.domain.models import ExpenseKind
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,24 @@ class ToolContext:
     finance: FinanceReader
 
 
+@dataclass(frozen=True, slots=True)
+class ReminderSuggestion:
+    """A reminder a tool proposes. Nothing is saved: the app shows it as a card and the
+    user creates it with the normal reminder API (decided 2026-12-02, docs/adr/0006)."""
+
+    name: str
+    amount: int
+    due_date: date
+    kind: ExpenseKind
+
+
+@runtime_checkable
+class SuggestsReminder(Protocol):
+    """Implemented by a tool output that proposes a reminder."""
+
+    def reminder_suggestion(self) -> ReminderSuggestion | None: ...
+
+
 @runtime_checkable
 class Tool[InputT: BaseModel, OutputT: BaseModel](Protocol):
     name: str
@@ -46,6 +65,7 @@ class Tool[InputT: BaseModel, OutputT: BaseModel](Protocol):
 class ToolResult:
     ok: bool
     content: JsonObject
+    suggestion: ReminderSuggestion | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,7 +96,10 @@ def bind[InputT: BaseModel, OutputT: BaseModel](tool: Tool[InputT, OutputT]) -> 
         try:
             data = tool.input_model.model_validate(raw)
             output = await tool.run(ctx, data)
-            return ToolResult(True, output.model_dump(mode="json", by_alias=True))
+            suggestion = (
+                output.reminder_suggestion() if isinstance(output, SuggestsReminder) else None
+            )
+            return ToolResult(True, output.model_dump(mode="json", by_alias=True), suggestion)
         except ValidationError as exc:
             status = "invalid_input"
             return ToolResult(False, {"error": f"Invalid input: {_validation_summary(exc)}"})
