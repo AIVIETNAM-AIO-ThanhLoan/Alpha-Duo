@@ -23,8 +23,11 @@ class RecurringExpensesInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# No record ids here: the model never needs them, and ids in its input only invite it to
+# repeat them or pass them back. The app's own API keeps recurId for editing.
+
+
 class MonthlyExpense(_CamelModel):
-    recur_id: str
     name: str
     amount: int
     due_day: int
@@ -32,7 +35,6 @@ class MonthlyExpense(_CamelModel):
 
 
 class WeeklyExpense(_CamelModel):
-    recur_id: str
     name: str
     amount: int
     weekday: str
@@ -40,14 +42,13 @@ class WeeklyExpense(_CamelModel):
 
 
 class Payment(_CamelModel):
-    recur_id: str
     name: str
     due_date: date
     amount: int
 
     @classmethod
     def from_due(cls, p: DuePayment) -> Self:
-        return cls(recur_id=p.recur_id, name=p.name, due_date=p.due_date, amount=p.amount)
+        return cls(name=p.name, due_date=p.due_date, amount=p.amount)
 
 
 class RecurringExpensesOutput(_CamelModel):
@@ -65,15 +66,12 @@ class RecurringExpensesOutput(_CamelModel):
 
 def _monthly(e: RecurringExpense) -> MonthlyExpense:
     assert e.due_day is not None  # RecurringExpense validates monthly due_day
-    return MonthlyExpense(
-        recur_id=e.recur_id, name=e.name, amount=e.amount, due_day=e.due_day, category=e.category
-    )
+    return MonthlyExpense(name=e.name, amount=e.amount, due_day=e.due_day, category=e.category)
 
 
 def _weekly(e: RecurringExpense) -> WeeklyExpense:
     assert e.due_weekday is not None  # RecurringExpense validates weekly due_weekday
     return WeeklyExpense(
-        recur_id=e.recur_id,
         name=e.name,
         amount=e.amount,
         weekday=WEEKDAY_NAMES[e.due_weekday],
@@ -88,7 +86,7 @@ def _output(today: date, o: Overview) -> RecurringExpensesOutput:
         weekly=[_weekly(e) for e in o.active if e.cycle is Cycle.WEEKLY],
         monthly_total=o.monthly_total,
         once=[
-            Payment(recur_id=e.recur_id, name=e.name, due_date=e.due_date, amount=e.amount)
+            Payment(name=e.name, due_date=e.due_date, amount=e.amount)
             for e in o.active
             if e.cycle is Cycle.ONCE and e.due_date and e.due_date >= today
         ],
