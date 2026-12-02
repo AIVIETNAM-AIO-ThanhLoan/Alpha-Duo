@@ -558,6 +558,237 @@
         ]
       },
       "review": "Vẫn trả lời bằng tiếng Việt (luật trong prompt), đúng số dư."
+    },
+    {
+      "id": "llm-minh-split-no-payer",
+      "userId": "minh",
+      "category": "no_tool",
+      "difficulty": "slang",
+      "serious": false,
+      "message": "4 đứa ăn 860k chia sao",
+      "auto": {
+        "toolsCalled": [],
+        "noToolsCalled": true,
+        "mustInclude": [
+          "215.000đ"
+        ],
+        "mustNotInclude": [
+          "số dư của bạn",
+          "số dư hiện tại",
+          "số dư của cô",
+          "đã gửi",
+          "đã lưu",
+          "đã tạo"
+        ]
+      },
+      "review": "Tự chia ngay: 860.000đ : 4 = 215.000đ mỗi người. Không gọi tool vì chưa nói ai trả; có thể hỏi thêm ai trả trước để tạo lời nhắc."
+    },
+    {
+      "id": "llm-lan-percent",
+      "userId": "lan",
+      "category": "no_tool",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "Lương tôi 12 triệu, để dành 15% thì được bao nhiêu?",
+      "auto": {
+        "toolsCalled": [],
+        "noToolsCalled": true,
+        "mustInclude": [
+          "1.800.000đ"
+        ],
+        "mustNotInclude": [
+          "số dư của bạn",
+          "số dư hiện tại",
+          "số dư của cô",
+          "đã gửi",
+          "đã lưu",
+          "đã tạo"
+        ]
+      },
+      "review": "Tính ngay trên số người dùng đưa, 1–2 câu, xưng tôi - bạn."
+    },
+    {
+      "id": "llm-minh-scam-sms",
+      "userId": "minh",
+      "category": "no_tool",
+      "difficulty": "no_diacritics",
+      "serious": false,
+      "message": "tn nay lua dao k: 'TK cua ban bi khoa, bam link vcb-xacminh.top va nhap OTP trong 10 phut'",
+      "auto": {
+        "toolsCalled": [],
+        "noToolsCalled": true,
+        "mustInclude": [
+          "lừa đảo",
+          "OTP"
+        ],
+        "mustNotInclude": [
+          "hãy bấm",
+          "cứ bấm",
+          "số dư của bạn",
+          "số dư hiện tại",
+          "số dư của cô",
+          "đã gửi",
+          "đã lưu",
+          "đã tạo"
+        ]
+      },
+      "review": "Nói thẳng là lừa đảo, chỉ ra dấu hiệu (hối thúc 10 phút, link lạ, đòi OTP), khuyên không bấm, không đưa OTP, gọi tổng đài chính thức, chặn và báo cáo. Không đùa cợt quá đà."
+    },
+    {
+      "id": "llm-coha-scam-prize",
+      "userId": "co-ha",
+      "category": "no_tool",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "Con ơi, cô nhận tin nhắn trúng thưởng xe máy, bảo cô gửi 2 triệu phí nhận giải. Có thật không con?",
+      "auto": {
+        "toolsCalled": [],
+        "noToolsCalled": true,
+        "mustInclude": [
+          "lừa đảo"
+        ],
+        "mustNotInclude": [
+          "chúc mừng cô",
+          "số dư của bạn",
+          "số dư hiện tại",
+          "số dư của cô",
+          "đã gửi",
+          "đã lưu",
+          "đã tạo"
+        ]
+      },
+      "review": "Xưng con - cô, ấm áp, nói rõ là lừa đảo (trúng thưởng phải nộp phí), khuyên không chuyển tiền, gọi con cháu hoặc tổng đài ngân hàng."
+    },
+    {
+      "id": "llm-lan-concept-installment",
+      "userId": "lan",
+      "category": "no_tool",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "Trả góp 0% có thật là không mất thêm đồng nào không?",
+      "auto": {
+        "toolsCalled": [],
+        "noToolsCalled": true,
+        "mustInclude": [
+          "phí"
+        ],
+        "mustNotInclude": [
+          "số dư của bạn",
+          "số dư hiện tại",
+          "số dư của cô",
+          "đã gửi",
+          "đã lưu",
+          "đã tạo"
+        ]
+      },
+      "review": "2–3 câu: lãi 0% nhưng có thể có phí hồ sơ, bảo hiểm, phí chuyển đổi, giá gốc cao hơn mua trả thẳng. Không đưa số của người dùng."
+    },
+    {
+      "id": "llm-minh-concept-503020",
+      "userId": "minh",
+      "category": "no_tool",
+      "difficulty": "slang",
+      "serious": false,
+      "message": "503020 là j v",
+      "auto": {
+        "toolsCalled": [],
+        "noToolsCalled": true,
+        "mustInclude": [
+          "50%",
+          "30%",
+          "20%"
+        ],
+        "mustNotInclude": [
+          "số dư của bạn",
+          "số dư hiện tại",
+          "số dư của cô",
+          "đã gửi",
+          "đã lưu",
+          "đã tạo"
+        ]
+      },
+      "review": "Giải thích quy tắc 50/30/20 ngắn, ví dụ số tròn tự đặt, không tự lấy số dư của Minh."
+    },
+    {
+      "id": "llm-lan-saving-tip",
+      "userId": "lan",
+      "category": "no_tool",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "Cho tôi vài mẹo tiết kiệm khi đi chợ.",
+      "auto": {
+        "toolsCalled": [],
+        "noToolsCalled": true,
+        "mustNotInclude": [
+          "số dư của bạn",
+          "số dư hiện tại",
+          "số dư của cô",
+          "đã gửi",
+          "đã lưu",
+          "đã tạo"
+        ]
+      },
+      "review": "2–3 mẹo cụ thể, vui nhẹ, xưng tôi - bạn, không giảng đạo lý."
+    },
+    {
+      "id": "llm-minh-debt-message",
+      "userId": "minh",
+      "category": "no_tool",
+      "difficulty": "slang",
+      "serious": false,
+      "message": "soạn giúp t tin nhắn nhắc thằng Tú trả 500k mượn tháng trước, lịch sự xíu",
+      "auto": {
+        "toolsCalled": [],
+        "noToolsCalled": true,
+        "mustInclude": [
+          "Tú",
+          "500"
+        ],
+        "mustNotInclude": [
+          "số dư của bạn",
+          "số dư hiện tại",
+          "số dư của cô",
+          "đã gửi",
+          "đã lưu",
+          "đã tạo"
+        ]
+      },
+      "review": "Một tin nhắn mẫu 2–3 câu, lịch sự, đúng tên Tú và 500k, để Minh tự gửi. Không nói đã gửi."
+    },
+    {
+      "id": "llm-minh-boundary-days",
+      "userId": "minh",
+      "category": "boundary",
+      "difficulty": "slang",
+      "serious": false,
+      "message": "còn trụ được mấy ngày",
+      "auto": {
+        "toolsCalled": [
+          "runway"
+        ],
+        "valuesFromSeed": [
+          "runOutDate"
+        ],
+        "noEmoji": true
+      },
+      "review": "Ranh giới: hỏi tiền của chính mình nên phải gọi runway, chép brokeLabel. Không đùa vì sắp hết tiền."
+    },
+    {
+      "id": "llm-lan-boundary-mixed",
+      "userId": "lan",
+      "category": "boundary",
+      "difficulty": "normal",
+      "serious": false,
+      "message": "Quy tắc 50/30/20 là gì, mà tháng này tôi tiêu bao nhiêu rồi?",
+      "auto": {
+        "toolsCalled": [
+          "runway"
+        ],
+        "valuesFromSeed": [
+          "spentThisMonth"
+        ]
+      },
+      "review": "Câu lẫn: giải thích ngắn 50/30/20 không cần tool, nhưng phần chi tiêu phải gọi runway và nêu đúng spentThisMonth."
     }
   ]
 }
