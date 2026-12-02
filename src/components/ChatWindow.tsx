@@ -11,11 +11,23 @@ interface Props {
   onAlertAction: (messageId: string, action: AlertAction) => void;
   onCreateSuggested: (message: ChatMessage) => Promise<void>;
   onDismissSuggested: (messageId: string) => void;
+  onStartChallenge: (message: ChatMessage) => Promise<void>;
+  onDismissChallenge: (messageId: string) => void;
   /** Thẻ nhắc thanh toán, hiện như tin đầu tiên của trợ lý */
   reminderCard?: ReactNode;
 }
 
-export default function ChatWindow({ persona, messages, isTyping, onAlertAction, onCreateSuggested, onDismissSuggested, reminderCard }: Props) {
+export default function ChatWindow({
+  persona,
+  messages,
+  isTyping,
+  onAlertAction,
+  onCreateSuggested,
+  onDismissSuggested,
+  onStartChallenge,
+  onDismissChallenge,
+  reminderCard,
+}: Props) {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -38,6 +50,8 @@ export default function ChatWindow({ persona, messages, isTyping, onAlertAction,
                 onAlertAction={onAlertAction}
                 onCreateSuggested={onCreateSuggested}
                 onDismissSuggested={onDismissSuggested}
+                onStartChallenge={onStartChallenge}
+                onDismissChallenge={onDismissChallenge}
               />
             ))}
             {isTyping && <TypingIndicator />}

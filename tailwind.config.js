@@ -50,6 +50,11 @@ export default {
           '0%, 80%, 100%': { transform: 'translateY(0)', opacity: '0.4' },
           '40%': { transform: 'translateY(-5px)', opacity: '1' },
         },
+        flamePop: {
+          '0%': { transform: 'scale(1)' },
+          '40%': { transform: 'scale(1.35) rotate(-6deg)' },
+          '100%': { transform: 'scale(1)' },
+        },
         fadeUp: {
           from: { opacity: '0', transform: 'translateY(6px)' },
           to: { opacity: '1', transform: 'translateY(0)' },
@@ -62,6 +67,7 @@ export default {
       animation: {
         'bounce-dot': 'bounceDot 1.2s infinite ease-in-out',
         'fade-up': 'fadeUp 0.25s ease-out',
+        'flame-pop': 'flamePop 0.5s ease-out',
         'slide-up': 'slideUp 0.25s ease-out',
       },
     },

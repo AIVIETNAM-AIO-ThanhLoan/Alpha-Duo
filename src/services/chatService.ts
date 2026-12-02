@@ -4,8 +4,8 @@
  */
 import { APP_CONFIG } from '../config';
 import { getAccount } from '../data/personas';
-import type { DataSource, MockIntent, MockReplyKey, SuggestedReminder } from '../types';
-import { parseSuggestion } from '../utils/suggestion';
+import type { DataSource, MockIntent, MockReplyKey, SuggestedChallenge, SuggestedReminder } from '../types';
+import { parseChallengeDraft, parseSuggestion } from '../utils/suggestion';
 import { getSeedStats } from '../data/seed';
 import { fillReply } from '../utils/finance';
 import { ApiError, ApiUnavailableError, apiRequest, newRequestId } from './apiClient';
@@ -22,6 +22,7 @@ export interface ChatResult {
   conversationId: string | null;
   source: DataSource;
   suggestion?: SuggestedReminder;
+  challengeDraft?: SuggestedChallenge;
 }
 
 interface ChatApiResponse {
@@ -29,6 +30,7 @@ interface ChatApiResponse {
   conversationId: string;
   requestId: string;
   suggestedReminder?: unknown;
+  suggestedChallenge?: unknown;
 }
 
 export async function sendMessage(input: SendMessageInput): Promise<ChatResult> {
@@ -56,7 +58,13 @@ async function callChatApi(input: SendMessageInput): Promise<ChatResult> {
   if (typeof data?.reply !== 'string' || typeof data.conversationId !== 'string') {
     throw new ApiError(200, 'INTERNAL', 'Trợ lý trả lời sai định dạng, bạn thử lại nhé.');
   }
-  return { reply: data.reply, conversationId: data.conversationId, source: 'api', suggestion: parseSuggestion(data.suggestedReminder) };
+  return {
+    reply: data.reply,
+    conversationId: data.conversationId,
+    source: 'api',
+    suggestion: parseSuggestion(data.suggestedReminder),
+    challengeDraft: parseChallengeDraft(data.suggestedChallenge),
+  };
 }
 
 // ---------- Mock: chỉ dùng khi chưa có backend ----------
