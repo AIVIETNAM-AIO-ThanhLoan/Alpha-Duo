@@ -68,8 +68,20 @@ Backend tự đọc lịch sử cuộc trò chuyện từ DynamoDB (`CONV#<convI
 | `reply` | string | Markdown cơ bản: `**đậm**`, `*nghiêng*`, danh sách `- ` và `1. `. Tối đa khoảng 2000 ký tự |
 | `conversationId` | string | Giao diện lưu lại để gửi kèm các tin sau |
 | `requestId` | string | Lặp lại `requestId` của yêu cầu |
+| `suggestedReminder` | object? | Chỉ có khi trợ lý gợi ý một lời nhắc (hiện chỉ tool `split_bill`). **Chưa lưu gì.** Dạng `{ name, amount, dueDate, kind }`, `kind` là `"collect"` (đòi tiền bạn bè) hoặc `"pay"` (gửi trả bạn). Giao diện hiện thẻ có nút; người dùng bấm thì gửi đúng bốn giá trị này tới `POST /users/{userId}/reminders` (mục 3c) với `requestId` mới. Gửi lại cùng `requestId` của `/chat` thì nhận lại câu trả lời cũ nhưng không có trường này |
 
-> Về sau có thể thêm trường tuỳ chọn (ví dụ `cards` cho thẻ nhắc thanh toán). Giao diện bỏ qua các trường nó không biết.
+Ví dụ khi có gợi ý:
+
+```json
+{
+  "reply": "Mỗi người **300.000đ** nha...",
+  "conversationId": "conv-7f3a9c",
+  "requestId": "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b",
+  "suggestedReminder": { "name": "Đòi tiền đi ăn", "amount": 900000, "dueDate": "2026-11-26", "kind": "collect" }
+}
+```
+
+> Giao diện bỏ qua các trường nó không biết.
 
 ## 3. `GET /users/{userId}/summary`: số liệu cho thẻ tóm tắt
 
@@ -150,7 +162,8 @@ Dùng cùng hàm với tool `recurring_expenses`, để thẻ nhắc và câu tr
 | `overdue` | list | Lời nhắc chưa trả (`REMIND` có `status = pending`) với `dueDate` trước hôm nay, cũ nhất trước |
 | `upcoming` | list | Khoản cố định (`RECUR`) đến hạn từ hôm nay tới hết 7 ngày sau, theo ngày. Khoản đến hạn hôm nay chỉ có khi chưa trả; phần hôm nay chỉ có ở thẻ, `upcoming` của tool `recurring_expenses` vẫn tính từ ngày mai |
 | `recurId`, `name`, `dueDate`, `amount` | string, string, date, int | Mỗi phần tử của `overdue` và `upcoming` có cùng dạng này. `amount` tính bằng đồng |
-| `upcomingTotal` | int | Tổng `amount` của `upcoming` (đồng); giao diện không phải tự cộng |
+| `kind` | `"collect"`? | Chỉ có ở lời nhắc đòi tiền bạn bè. Không có trường này nghĩa là khoản phải trả |
+| `upcomingTotal` | int | Tổng `amount` của các khoản **phải trả** trong `upcoming` (đồng), không tính `kind = "collect"`; giao diện không phải tự cộng |
 | `asOf` | datetime | Thời điểm tính |
 
 **Lỗi:** `404 USER_NOT_FOUND` như mục 4.
@@ -159,11 +172,11 @@ Dùng cùng hàm với tool `recurring_expenses`, để thẻ nhắc và câu tr
 
 ## 3c. Ghi lời nhắc: `POST`, `PATCH`, `DELETE`
 
-Ba thao tác này ghi vào khoản cố định (`RECUR`) của đúng `userId` trên đường dẫn. `GET /reminders` (mục 3b), tool `recurring_expenses` và tool `runway` đọc cùng dữ liệu nên thấy thay đổi ngay. Chỉ API ghi được; tool của AI vẫn chỉ đọc.
+Ba thao tác này ghi vào khoản cố định (`RECUR`) của đúng `userId` trên đường dẫn. `GET /reminders` (mục 3b), tool `recurring_expenses` và tool `runway` đọc cùng dữ liệu nên thấy thay đổi ngay. Chỉ API ghi được; tool của AI vẫn chỉ đọc (tool `split_bill` chỉ gợi ý qua `suggestedReminder` ở mục 2).
 
 | Thao tác | Body | Trả về |
 |---|---|---|
-| `POST /users/{userId}/reminders` | `{ requestId, name, amount, dueDate, repeat? }` | `201` và `{ recurId, name, dueDate, amount }` |
+| `POST /users/{userId}/reminders` | `{ requestId, name, amount, dueDate, repeat?, kind? }` | `201` và `{ recurId, name, dueDate, amount, kind? }` |
 | `PATCH /users/{userId}/reminders/{recurId}` | `{ requestId, name?, amount?, dueDate? }`, có ít nhất một trường cần sửa | `200` và `{ recurId, name, dueDate, amount }` |
 | `DELETE /users/{userId}/reminders/{recurId}` | `{ requestId }` | `200` và `{ recurId }` |
 
@@ -180,6 +193,7 @@ Ví dụ body của `POST`:
 | `amount` | Số nguyên đồng, từ 1 đến 1.000.000.000 (không nhận chuỗi hay số thập phân) |
 | `dueDate` | `YYYY-MM-DD`, từ hôm nay đến hết 5 năm tới (tính 366 ngày mỗi năm). Riêng `PATCH` được gửi lại ngày đang hiện trên thẻ, kể cả đã quá hạn; khi đó lịch giữ nguyên |
 | `repeat` | Chỉ có ở `POST`: `"none"` (mặc định, trả một lần) hoặc `"monthly"` (hàng tháng, kể từ `dueDate`) |
+| `kind` | Chỉ có ở `POST`: `"pay"` (mặc định, khoản phải trả) hoặc `"collect"` (đòi tiền bạn bè: hiện trên thẻ, không trừ khi dự báo). Không đổi được bằng `PATCH`. Phản hồi chỉ có `kind` khi là `"collect"` |
 
 Trường lạ và trường có giá trị `null` đều bị từ chối.
 

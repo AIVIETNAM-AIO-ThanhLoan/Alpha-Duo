@@ -14,7 +14,7 @@ from botocore.exceptions import ClientError
 from app.adapters.dynamodb.items import schedule_attributes
 from app.adapters.dynamodb.keys import RECUR_PREFIX, user_pk
 from app.application.ports import ReminderNotFoundError
-from app.domain.models import RecurringExpense
+from app.domain.models import ExpenseKind, RecurringExpense
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.service_resource import Table
@@ -45,6 +45,8 @@ class DynamoRecurringWriter:
             "category": e.category,
             "active": True,
             **schedule_attributes(e),
+            # Written only when not the default, so stored "pay" records keep their old shape.
+            **({"kind": e.kind.value} if e.kind is not ExpenseKind.PAY else {}),
         }
         try:
             self._table.put_item(Item=item, ConditionExpression="attribute_not_exists(SK)")

@@ -8,6 +8,7 @@ from pydantic import UUID4, BeforeValidator, ConfigDict, Field, StringConstraint
 from app.adapters.api.reminders import PaymentOut
 from app.adapters.api.schemas import MAX_ID_CHARS, ApiModel
 from app.application.reminder_writes import ReminderChange, ReminderWriteService
+from app.domain.models import ExpenseKind
 
 router = APIRouter()
 
@@ -51,6 +52,7 @@ class CreateReminderRequest(_WriteRequest):
     amount: Amount
     due_date: DueDate
     repeat: Literal["none", "monthly"] = "none"
+    kind: Literal["pay", "collect"] = "pay"
 
 
 class UpdateReminderRequest(_WriteRequest):
@@ -95,6 +97,7 @@ async def create_reminder(
         body.amount,
         body.due_date,
         monthly=body.repeat == "monthly",
+        kind=ExpenseKind(body.kind),
     )
     return PaymentOut.of(created)
 

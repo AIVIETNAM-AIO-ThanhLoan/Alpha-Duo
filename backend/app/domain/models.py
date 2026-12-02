@@ -16,6 +16,11 @@ class Cycle(StrEnum):
     ONCE = "once"
 
 
+class ExpenseKind(StrEnum):
+    PAY = "pay"  # money the user pays out: counted in every forecast
+    COLLECT = "collect"  # money others owe the user: shown as a reminder, never forecast
+
+
 class TxType(StrEnum):
     INCOME = "income"
     EXPENSE = "expense"
@@ -74,6 +79,7 @@ class RecurringExpense:
     active: bool = True
     due_date: date | None = None  # only for ONCE
     starts_on: date | None = None  # no occurrence counts before this day
+    kind: ExpenseKind = ExpenseKind.PAY
 
     def __post_init__(self) -> None:
         _require_non_negative(self.amount)

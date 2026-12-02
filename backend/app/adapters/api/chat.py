@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from app.adapters.api.schemas import ChatRequest, ChatResponse
+from app.adapters.api.schemas import ChatRequest, ChatResponse, SuggestedReminderOut
 from app.application.safety import GuardedChat
 
 router = APIRouter()
@@ -18,7 +18,8 @@ def get_chat_service(request: Request) -> GuardedChat:
 ChatServiceDep = Annotated[GuardedChat, Depends(get_chat_service)]
 
 
-@router.post("/chat")
+# suggestedReminder is left out when there is none, so plain replies keep their shape.
+@router.post("/chat", response_model_exclude_none=True)
 async def chat(body: ChatRequest, service: ChatServiceDep) -> ChatResponse:
     result = await service.reply(
         body.user_id, str(body.request_id), body.conversation_id, body.message, body.serious
@@ -27,4 +28,5 @@ async def chat(body: ChatRequest, service: ChatServiceDep) -> ChatResponse:
         reply=result.reply,
         conversation_id=result.conversation_id,
         request_id=body.request_id,
+        suggested_reminder=SuggestedReminderOut.of(result.suggestion),
     )

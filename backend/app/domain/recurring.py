@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from dataclasses import replace
 from datetime import date, timedelta
 
-from app.domain.models import Cycle, RecurringExpense, Reminder
+from app.domain.models import Cycle, ExpenseKind, RecurringExpense, Reminder
 from app.domain.schedule import is_due, overdue_payments
 
 MAX_ACTIVE = 50
@@ -23,13 +23,26 @@ def check_due_date(due: date, today: date) -> None:
 
 
 def new_expense(
-    recur_id: str, name: str, amount: int, due: date, *, monthly: bool
+    recur_id: str,
+    name: str,
+    amount: int,
+    due: date,
+    *,
+    monthly: bool,
+    kind: ExpenseKind = ExpenseKind.PAY,
 ) -> RecurringExpense:
     if monthly:
         return RecurringExpense(
-            recur_id, name, amount, Cycle.MONTHLY, "other", due_day=due.day, starts_on=due
+            recur_id,
+            name,
+            amount,
+            Cycle.MONTHLY,
+            "other",
+            due_day=due.day,
+            starts_on=due,
+            kind=kind,
         )
-    return RecurringExpense(recur_id, name, amount, Cycle.ONCE, "other", due_date=due)
+    return RecurringExpense(recur_id, name, amount, Cycle.ONCE, "other", due_date=due, kind=kind)
 
 
 def first_due(expense: RecurringExpense, start: date) -> date | None:
