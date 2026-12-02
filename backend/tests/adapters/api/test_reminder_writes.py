@@ -18,7 +18,7 @@ from app.config import Settings
 from app.domain.models import VN_TZ
 from app.main import build_services, create_app
 from tests.dynamo import moto_table, put_seed_items
-from tests.fakes import FixedClock, ScriptedModel
+from tests.fakes import FixedClock, ScriptedModel, without_id
 from tests.seed_data import seed_today
 from tests.session_client import SessionClient
 
@@ -89,7 +89,8 @@ def test_create_is_seen_by_the_card_and_both_tools(env: Env) -> None:
     }
     assert created in env.card()["upcoming"]
     recurring = env.tool("recurring_expenses")
-    assert created in recurring["upcoming"] and created in recurring["once"]
+    seen = without_id(created)
+    assert seen in recurring["upcoming"] and seen in recurring["once"]
     assert env.tool("runway")["shortfallAtPayday"] == before - 50_000
 
 
@@ -109,7 +110,7 @@ def test_patch_is_seen_everywhere_and_keeps_other_fields(env: Env) -> None:
     expected = {"recurId": "fuel", "name": "Xăng xe", "dueDate": "2026-11-30", "amount": 150_000}
     assert response.status_code == 200 and response.json() == expected
     assert env.card()["upcoming"] == [expected]
-    assert env.tool("recurring_expenses")["upcoming"] == [expected]
+    assert env.tool("recurring_expenses")["upcoming"] == [without_id(expected)]
     assert env.tool("runway")["shortfallAtPayday"] == before - 50_000
 
 

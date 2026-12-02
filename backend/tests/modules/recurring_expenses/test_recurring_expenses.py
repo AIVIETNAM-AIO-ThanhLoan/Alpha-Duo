@@ -5,7 +5,7 @@ import pytest
 import app.modules
 from app.application.registry import discover
 from app.application.tools import ToolResult
-from tests.fakes import seed_context
+from tests.fakes import seed_context, without_id
 from tests.seed_data import expectations
 
 
@@ -20,7 +20,7 @@ def test_upcoming_matches_seed_expectations(user_id: str) -> None:
 
     content = _call(user_id).content
 
-    assert content["upcoming"] == week["items"]
+    assert content["upcoming"] == [without_id(i) for i in week["items"]]
     assert content["upcomingTotal"] == week["total"]
 
 
@@ -28,7 +28,7 @@ def test_minh_has_overdue_wifi_with_its_name() -> None:
     content = _call("minh").content
 
     assert content["overdue"] == [
-        {"recurId": "wifi", "name": "Wifi chia phòng", "dueDate": "2026-11-10", "amount": 100000}
+        {"name": "Wifi chia phòng", "dueDate": "2026-11-10", "amount": 100000}
     ]
 
 
