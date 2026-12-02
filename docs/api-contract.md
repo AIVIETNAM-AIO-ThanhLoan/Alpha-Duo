@@ -18,11 +18,18 @@
 
 **Tài khoản**
 - Giai đoạn này chỉ có 3 tài khoản mẫu `minh`, `lan`, `co-ha`, giống `scripts/seed-data.json`.
-- Chưa có đăng nhập, `userId` do giao diện gửi lên. Backend **chỉ nhận** 3 giá trị này; giá trị khác trả `404 USER_NOT_FOUND`.
+- Chưa có đăng nhập. Chọn tài khoản mẫu thì giao diện gọi `POST /session` để lấy **token phiên**; mọi API khác (trừ `/health`) phải gửi header `Authorization: Bearer <token>`. Backend **lấy người dùng từ token**, không tin `userId` trong đường dẫn hay body (ADR 0007).
+
+**Phiên: `POST /session`**
+- Body `{ "userId": "minh" }`. Trả `201 { token, userId, expiresAt }`; token sống 12 giờ.
+- `userId` không phải tài khoản mẫu: `404 USER_NOT_FOUND`. Giới hạn tần suất riêng như mục 4.
+- Thiếu token, token sai hoặc hết hạn: `401 UNAUTHORIZED`. Giao diện xin token mới một lần rồi gửi lại.
+- `userId` trong đường dẫn `/users/{userId}/…` hoặc trong body `/chat` khác người của token: `403 FORBIDDEN`, không đọc hay ghi gì.
+- Giới hạn hiện tại: ai cũng xin được token cho bất kỳ tài khoản mẫu nào, vì chưa có đăng nhập thật.
 
 **CORS**
 - Chỉ cho phép đúng địa chỉ giao diện, đọc từ biến môi trường của backend: địa chỉ Amplify, và `http://localhost:5173` khi chạy ở máy.
-- Phương thức `GET`, `POST`, `PATCH`, `DELETE`, `OPTIONS`. Header `Content-Type`.
+- Phương thức `GET`, `POST`, `PATCH`, `DELETE`, `OPTIONS`. Header `Content-Type`, `Authorization`.
 - Không dùng `*`.
 
 **Thời gian chờ**
@@ -224,7 +231,9 @@ Mọi lỗi trả cùng một dạng. `message` viết bằng tiếng Việt, hi
 | HTTP | `code` | Khi nào |
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Thiếu trường, sai kiểu, tin nhắn rỗng hoặc quá dài |
-| 404 | `USER_NOT_FOUND` | `userId` không phải tài khoản mẫu |
+| 401 | `UNAUTHORIZED` | Thiếu token phiên, token sai hoặc hết hạn |
+| 403 | `FORBIDDEN` | `userId` trong yêu cầu khác người của token |
+| 404 | `USER_NOT_FOUND` | `POST /session` với `userId` không phải tài khoản mẫu |
 | 404 | `CONVERSATION_NOT_FOUND` | `conversationId` không tồn tại. Giao diện sẽ bỏ mã cũ và gửi lại không có `conversationId` |
 | 429 | `RATE_LIMITED` | Vượt giới hạn tần suất. Có header `Retry-After` (giây) |
 | 500 | `INTERNAL` | Lỗi khác, kể cả lỗi khi gọi Bedrock |

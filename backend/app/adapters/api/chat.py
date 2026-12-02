@@ -3,7 +3,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from app.adapters.api.schemas import ChatRequest, ChatResponse, SuggestedReminderOut
+from app.adapters.api.session import SessionUser
 from app.application.safety import GuardedChat
+from app.application.sessions import ForbiddenUserError
 
 router = APIRouter()
 
@@ -20,7 +22,9 @@ ChatServiceDep = Annotated[GuardedChat, Depends(get_chat_service)]
 
 # suggestedReminder is left out when there is none, so plain replies keep their shape.
 @router.post("/chat", response_model_exclude_none=True)
-async def chat(body: ChatRequest, service: ChatServiceDep) -> ChatResponse:
+async def chat(body: ChatRequest, service: ChatServiceDep, caller: SessionUser) -> ChatResponse:
+    if body.user_id != caller:
+        raise ForbiddenUserError(body.user_id)
     result = await service.reply(
         body.user_id, str(body.request_id), body.conversation_id, body.message, body.serious
     )

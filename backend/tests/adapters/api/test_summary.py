@@ -18,6 +18,7 @@ from app.main import build_services, create_app
 from tests.dynamo import moto_table, put_seed_items
 from tests.fakes import FixedClock, ScriptedModel
 from tests.seed_data import expectations, seed_today
+from tests.session_client import SessionClient
 
 ORIGIN = "http://localhost:5173"
 # (fixedBeforePayday, safeDailySpend, shortEvenIfNoSpending) on the seed date 25/11
@@ -35,7 +36,7 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, Any]]:
         put_seed_items(table)
         settings = Settings(allowed_origins=[ORIGIN])
         services = build_services(settings, table, ScriptedModel([]), FixedClock(NOW))
-        yield TestClient(create_app(settings, services)), table
+        yield SessionClient(create_app(settings, services)), table
 
 
 @pytest.mark.parametrize(
@@ -103,11 +104,12 @@ def test_card_and_runway_tool_give_the_same_numbers(env: Any) -> None:
         assert card[key] == result.content[key]
 
 
-def test_unknown_user_is_a_contract_404(env: Any) -> None:
+def test_unknown_user_cannot_get_a_session_so_is_401(env: Any) -> None:
     client, _ = env
 
     response = client.get("/users/nobody/summary", headers={"Origin": ORIGIN})
 
-    assert response.status_code == 404
-    assert response.json()["error"]["code"] == "USER_NOT_FOUND"
+    # No sample account, no session (POST /session answers 404 USER_NOT_FOUND).
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
     assert response.headers["access-control-allow-origin"] == ORIGIN

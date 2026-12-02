@@ -8,7 +8,7 @@ import type { DataSource, MockIntent, MockReplyKey, SuggestedReminder } from '..
 import { parseSuggestion } from '../utils/suggestion';
 import { getSeedStats } from '../data/seed';
 import { fillReply } from '../utils/finance';
-import { ApiError, ApiUnavailableError, apiRequest, newRequestId } from './apiClient';
+import { ApiError, ApiUnavailableError, userRequest, newRequestId } from './apiClient';
 
 export interface SendMessageInput {
   userId: string;
@@ -44,7 +44,7 @@ export async function sendMessage(input: SendMessageInput): Promise<ChatResult> 
 }
 
 async function callChatApi(input: SendMessageInput): Promise<ChatResult> {
-  const data = await apiRequest<ChatApiResponse>('/chat', {
+  const data = await userRequest<ChatApiResponse>(input.userId, '/chat', {
     method: 'POST',
     body: {
       userId: input.userId,

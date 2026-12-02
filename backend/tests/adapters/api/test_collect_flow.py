@@ -25,6 +25,7 @@ from app.main import build_services, create_app
 from tests.dynamo import moto_table, put_seed_items
 from tests.fakes import FixedClock, ScriptedModel
 from tests.seed_data import seed_today
+from tests.session_client import SessionClient
 
 ORIGIN = "http://localhost:5173"
 SPLIT = {"total": 1_200_000, "people": 4, "payer": "me", "label": "đi ăn"}
@@ -76,7 +77,7 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[Env]:
         settings = Settings(allowed_origins=[ORIGIN], enabled_tools=["split_bill", "runway"])
         clock = MovingClock(datetime(2026, 11, 25, 0, 30, tzinfo=VN_TZ))
         services = build_services(settings, table, model, clock, new_id=lambda: "conv-new")
-        yield Env(TestClient(create_app(settings, services)), table)
+        yield Env(SessionClient(create_app(settings, services)), table)
 
 
 def test_chat_proposes_the_reminder_and_saves_nothing(env: Env) -> None:

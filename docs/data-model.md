@@ -221,6 +221,21 @@ Vì vậy lưu rồi xoá bằng cùng một `requestId` là hai bản ghi khác
 - Gửi lại một `requestId` đã có kết quả không bị đếm. Yêu cầu đã qua bước kiểm tra đầu vào rồi mới lỗi (ví dụ `404 REMINDER_NOT_FOUND`, quá 50 khoản, ngày trước hôm nay) vẫn bị đếm. `404 USER_NOT_FOUND` thì không.
 - Ngày và phút ở đây theo giờ thật, không theo `DEMO_TODAY`.
 
+### 2.8. Phiên (`SESSION`)
+
+Một bản ghi cho mỗi token phiên (ADR 0007). Nằm ngoài phân vùng `USER#` vì token được tra trước khi biết người dùng.
+
+| Thuộc tính | Kiểu | Ghi chú |
+|---|---|---|
+| PK | string | `SESSION#<sha256 của token>`. **Không lưu token gốc** |
+| SK | string | `SESSION` |
+| entityType | string | `SESSION` |
+| userId | string | Tài khoản mẫu của phiên |
+| createdAt | string | ISO 8601 |
+| expiresAt | number | Giây Unix, lúc tạo cộng 12 giờ. TTL của bảng tự xoá; code vẫn tự kiểm tra hạn vì TTL xoá trễ |
+
+Bộ đếm tần suất của `POST /session` là `RATE#SESSIONS#…` trong `USER#<userId>`.
+
 ## 3. Các truy vấn chính
 
 Tất cả đều là `Query` theo `PK`, không cần `Scan` hay GSI.

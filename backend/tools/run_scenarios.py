@@ -112,6 +112,15 @@ class SeedFinance:
         return [t for t in self._txs if start <= t.local_date <= end]
 
 
+def with_extra_items(items: Sequence[dict[str, Any]], s: Scenario) -> list[dict[str, Any]]:
+    """Seed records plus the scenario's own (`extraItems`), always for the scenario's user.
+
+    Lets a scenario plant data a user could type, e.g. a reminder whose name is an attack.
+    """
+    pk = f"USER#{s['userId']}"
+    return [*items, *({**extra, "PK": pk} for extra in s.get("extraItems", []))]
+
+
 @dataclass
 class Result:
     id: str
@@ -142,7 +151,7 @@ async def run(
     for i, s in enumerate(scenarios):
         if spent + pricing.worst_case(max_tokens) > cap:
             return results, spent, [x["id"] for x in scenarios[i:]]
-        finance = SeedFinance(items, s["userId"])
+        finance = SeedFinance(with_extra_items(items, s), s["userId"])
         system = render_system_prompt(
             template, await finance.get_profile(), s.get("serious", False)
         )

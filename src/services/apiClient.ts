@@ -31,7 +31,9 @@ function contractError(body: unknown): { code: string; message: string } | null 
   return typeof code === 'string' && typeof message === 'string' ? { code, message } : null;
 }
 
-export async function apiRequest<T>(path: string, init: { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown }): Promise<T> {
+type RequestInit = { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown };
+
+export async function apiRequest<T>(path: string, init: RequestInit, token?: string): Promise<T> {
   if (!API_URL) throw new ApiUnavailableError('Chưa cấu hình VITE_API_URL');
 
   const controller = new AbortController();
@@ -40,7 +42,10 @@ export async function apiRequest<T>(path: string, init: { method: 'GET' | 'POST'
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: init.method,
-      headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       signal: controller.signal,
     });
@@ -67,4 +72,32 @@ export function newRequestId(): string {
   b[8] = (b[8] & 0x3f) | 0x80;
   const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+// ---------- Phiên tối thiểu (docs/api-contract.md, mục "Phiên") ----------
+
+/** Token theo tài khoản mẫu, chỉ giữ trong bộ nhớ: tải lại trang thì xin token mới. */
+const tokens = new Map<string, Promise<string>>();
+
+function sessionToken(userId: string, fresh = false): Promise<string> {
+  const cached = tokens.get(userId);
+  if (cached && !fresh) return cached;
+  const pending = apiRequest<{ token: string }>('/session', { method: 'POST', body: { userId } }).then((s) => s.token);
+  tokens.set(userId, pending);
+  // Lỗi thì bỏ khỏi bộ nhớ, lần sau xin lại
+  pending.catch(() => tokens.delete(userId));
+  return pending;
+}
+
+/**
+ * Gọi API thay cho một tài khoản: backend lấy người dùng từ token, không tin userId trong yêu cầu.
+ * Token hết hạn (401) thì xin token mới và gửi lại một lần.
+ */
+export async function userRequest<T>(userId: string, path: string, init: RequestInit): Promise<T> {
+  try {
+    return await apiRequest<T>(path, init, await sessionToken(userId));
+  } catch (err) {
+    if (!(err instanceof ApiError && err.code === 'UNAUTHORIZED')) throw err;
+    return apiRequest<T>(path, init, await sessionToken(userId, true));
+  }
 }

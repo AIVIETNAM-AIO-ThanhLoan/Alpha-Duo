@@ -20,6 +20,7 @@ from app.application.ports import (
     ReminderNotFoundError,
 )
 from app.application.reminder_writes import ReminderLimitError
+from app.application.sessions import ForbiddenUserError, InvalidSessionError
 from app.domain.recurring import MAX_ACTIVE, InvalidDueDateError
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,8 @@ logger = logging.getLogger(__name__)
 class ErrorCode(StrEnum):
     VALIDATION_ERROR = "VALIDATION_ERROR"
     USER_NOT_FOUND = "USER_NOT_FOUND"
+    UNAUTHORIZED = "UNAUTHORIZED"
+    FORBIDDEN = "FORBIDDEN"
     CONVERSATION_NOT_FOUND = "CONVERSATION_NOT_FOUND"
     REMINDER_NOT_FOUND = "REMINDER_NOT_FOUND"
     REMINDER_LIMIT_REACHED = "REMINDER_LIMIT_REACHED"
@@ -38,6 +41,8 @@ class ErrorCode(StrEnum):
 _STATUS = {
     ErrorCode.VALIDATION_ERROR: 400,
     ErrorCode.USER_NOT_FOUND: 404,
+    ErrorCode.UNAUTHORIZED: 401,
+    ErrorCode.FORBIDDEN: 403,
     ErrorCode.CONVERSATION_NOT_FOUND: 404,
     ErrorCode.REMINDER_NOT_FOUND: 404,
     ErrorCode.REMINDER_LIMIT_REACHED: 409,
@@ -62,6 +67,8 @@ MESSAGES = {
         "Tin nhắn chưa hợp lệ. Bạn gõ từ 1 đến 1000 ký tự rồi gửi lại giúp mình nhé."
     ),
     ErrorCode.USER_NOT_FOUND: "Không tìm thấy tài khoản này. Bạn chọn lại tài khoản mẫu nhé.",
+    ErrorCode.UNAUTHORIZED: "Phiên làm việc đã hết hạn, bạn chọn lại tài khoản giúp mình nhé.",
+    ErrorCode.FORBIDDEN: "Bạn chỉ xem được tài khoản đang chọn thôi nhé.",
     ErrorCode.CONVERSATION_NOT_FOUND: (
         "Cuộc trò chuyện này không còn nữa, mình bắt đầu cuộc mới nhé."
     ),
@@ -126,6 +133,14 @@ async def _known_failure(request: Request, exc: Exception) -> JSONResponse:
     return error_response(ErrorCode.INTERNAL)
 
 
+async def _unauthorized(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(ErrorCode.UNAUTHORIZED)
+
+
+async def _forbidden(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(ErrorCode.FORBIDDEN)
+
+
 class UnhandledErrorMiddleware(BaseHTTPMiddleware):
     """Turns any unhandled exception into 500 INTERNAL *inside* CORS.
 
@@ -145,6 +160,8 @@ def install_error_handling(app: FastAPI) -> None:
     """Call before adding CORSMiddleware, so CORS stays the outermost layer."""
     app.add_exception_handler(RequestValidationError, _validation)
     app.add_exception_handler(ProfileNotFoundError, _user_not_found)
+    app.add_exception_handler(InvalidSessionError, _unauthorized)
+    app.add_exception_handler(ForbiddenUserError, _forbidden)
     app.add_exception_handler(ConversationNotFoundError, _conversation_not_found)
     app.add_exception_handler(InvalidDueDateError, _due_date)
     app.add_exception_handler(ReminderNotFoundError, _reminder_not_found)
