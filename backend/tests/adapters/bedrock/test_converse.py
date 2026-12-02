@@ -96,8 +96,11 @@ def test_text_reply_with_real_tool_schemas(stub: tuple[BedrockConverseModel, Stu
             "toolSpec": {
                 "name": s.name,
                 "description": s.description,
-                # Both tools take no arguments; Nova wants only type/properties/required.
-                "inputSchema": {"json": {"type": "object", "properties": {}}},
+                # Nova wants only type/properties/required at the top level; runway's optional
+                # dailySpend is a property, and nothing is required.
+                "inputSchema": {
+                    "json": {"type": "object", "properties": s.input_schema.get("properties", {})}
+                },
             }
         }
         for s in specs
