@@ -16,7 +16,7 @@ from app.config import Settings
 from app.domain.models import VN_TZ
 from app.main import build_services, create_app
 from tests.dynamo import moto_table, put_seed_items
-from tests.fakes import FixedClock, ScriptedModel
+from tests.fakes import FixedClock, ScriptedModel, without_id
 from tests.seed_data import expectations, seed_today
 
 ORIGIN = "http://localhost:5173"
@@ -69,8 +69,10 @@ def test_card_matches_the_recurring_expenses_tool(env: Any) -> None:
         tool.invoke(ToolContext("minh", seed_today(), DynamoFinanceReader(table, "minh")), {})
     )
 
-    for key in ("overdue", "upcoming", "upcomingTotal"):
-        assert card[key] == result.content[key]
+    # The card keeps recurId for editing; the model never gets it.
+    assert card["upcomingTotal"] == result.content["upcomingTotal"]
+    for key in ("overdue", "upcoming"):
+        assert [without_id(p) for p in card[key]] == result.content[key]
 
 
 def test_unknown_user_is_a_contract_404(env: Any) -> None:
