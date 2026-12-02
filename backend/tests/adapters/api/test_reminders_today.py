@@ -19,6 +19,7 @@ from app.main import build_services, create_app
 from tests.dynamo import moto_table, put_seed_items
 from tests.fakes import FixedClock, ScriptedModel
 from tests.seed_data import seed_today
+from tests.session_client import SessionClient
 
 TODAY = "2026-11-25"
 YESTERDAY = "2026-11-24"
@@ -90,7 +91,7 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[Env]:
         settings = Settings(allowed_origins=["http://localhost:5173"])
         clock = FixedClock(datetime(2026, 11, 25, 9, 30, tzinfo=VN_TZ))
         services = build_services(settings, table, ScriptedModel([]), clock)
-        yield Env(TestClient(create_app(settings, services)), table)
+        yield Env(SessionClient(create_app(settings, services)), table)
 
 
 @pytest.mark.parametrize(

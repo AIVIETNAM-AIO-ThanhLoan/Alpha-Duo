@@ -14,6 +14,7 @@ from app.domain.models import VN_TZ
 from app.main import build_services, create_app
 from tests.dynamo import moto_table, put_seed_items
 from tests.fakes import ScriptedModel
+from tests.session_client import SessionClient
 
 ORIGIN = "http://localhost:5173"
 URL = "/users/minh/challenge"
@@ -68,7 +69,7 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[Env]:
         settings = Settings(allowed_origins=[ORIGIN])
         clock = DayClock()
         services = build_services(settings, table, ScriptedModel([]), clock)
-        yield Env(TestClient(create_app(settings, services)), clock, table)
+        yield Env(SessionClient(create_app(settings, services)), clock, table)
 
 
 def _code(response: Any) -> tuple[int, str]:
@@ -77,7 +78,7 @@ def _code(response: Any) -> tuple[int, str]:
 
 def test_no_challenge_yet(env: Env) -> None:
     assert env.client.get(URL).json() == {"challenge": None}
-    assert _code(env.client.get("/users/nobody/challenge")) == (404, "USER_NOT_FOUND")
+    assert _code(env.client.get("/users/nobody/challenge")) == (401, "UNAUTHORIZED")
 
 
 def test_start_then_keep_two_days_then_rescue_a_miss(env: Env) -> None:
@@ -214,7 +215,7 @@ def test_picker_suggests_two_of_the_users_own_habits(env: Env) -> None:
 
     assert [i["keyword"] for i in items] == ["Game", "Trà sữa"]
     assert all(i["dailyAmount"] % 1_000 == 0 for i in items)
-    assert _code(env.client.get("/users/nobody/challenge/suggestions")) == (404, "USER_NOT_FOUND")
+    assert _code(env.client.get("/users/nobody/challenge/suggestions")) == (401, "UNAUTHORIZED")
 
 
 def test_open_ended_streak_from_the_picker_uses_the_users_own_amount(env: Env) -> None:

@@ -89,3 +89,8 @@ class FixedClock:
 
     def today(self) -> date:
         return seed_today()
+
+
+def without_id(payment: dict[str, object]) -> dict[str, object]:
+    """A reminder as the AI sees it: the app's API has recurId, tool output never does."""
+    return {k: v for k, v in payment.items() if k != "recurId"}

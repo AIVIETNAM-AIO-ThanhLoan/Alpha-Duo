@@ -18,6 +18,7 @@ from app.main import build_services, create_app
 from tests.dynamo import moto_table, put_seed_items
 from tests.fakes import FixedClock, ScriptedModel
 from tests.seed_data import expectations
+from tests.session_client import SessionClient
 
 ORIGIN = "http://localhost:5173"
 REQUEST_ID = "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b"
@@ -37,7 +38,7 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, ScriptedM
         settings = Settings(allowed_origins=["http://localhost:5173"])
         clock = FixedClock(datetime(2026, 11, 25, 9, 30, tzinfo=VN_TZ))
         services = build_services(settings, table, model, clock, new_id=lambda: "conv-new")
-        yield TestClient(create_app(settings, services)), model, table
+        yield SessionClient(create_app(settings, services)), model, table
 
 
 def _body(**overrides: Any) -> dict[str, Any]:
@@ -73,7 +74,7 @@ def test_minh_gets_runway_numbers_and_the_turn_is_saved(env: Any) -> None:
 @pytest.mark.parametrize(
     ("overrides", "status", "code"),
     [
-        ({"userId": "nobody"}, 404, "USER_NOT_FOUND"),
+        ({"userId": "nobody"}, 401, "UNAUTHORIZED"),
         ({"conversationId": "conv-gone"}, 404, "CONVERSATION_NOT_FOUND"),
         ({"message": "   "}, 400, "VALIDATION_ERROR"),
         ({"message": "a" * 1001}, 400, "VALIDATION_ERROR"),
@@ -131,7 +132,7 @@ def _client_with_reply(
         settings = Settings(allowed_origins=[ORIGIN])
         clock = FixedClock(datetime(2026, 11, 25, 9, 30, tzinfo=VN_TZ))
         services = build_services(settings, table, model, clock, new_id=lambda: "conv-t")
-        yield TestClient(create_app(settings, services)), table
+        yield SessionClient(create_app(settings, services)), table
 
 
 def _saved(table: Any) -> list[dict[str, Any]]:
@@ -172,7 +173,7 @@ def test_eleventh_message_in_a_minute_gets_429_and_replays_are_free(
     with moto_table(monkeypatch) as table:
         put_seed_items(table)
         settings = Settings(allowed_origins=[ORIGIN])
-        client = TestClient(create_app(settings, build_services(settings, table, model, clock)))
+        client = SessionClient(create_app(settings, build_services(settings, table, model, clock)))
         _assert_minute_limit(client)
 
 

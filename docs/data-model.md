@@ -234,6 +234,21 @@ Hai loại bản ghi, cùng tiền tố `CHALLENGE#` nên một truy vấn đọ
 - Chỉ API ghi; tool `savings_challenge` chỉ đọc qua `FinanceReader.latest_challenge()`.
 - Dừng thử thách là đổi `status = stopped`, không xoá bản ghi.
 
+### 2.9. Phiên (`SESSION`)
+
+Một bản ghi cho mỗi token phiên (ADR 0007). Nằm ngoài phân vùng `USER#` vì token được tra trước khi biết người dùng.
+
+| Thuộc tính | Kiểu | Ghi chú |
+|---|---|---|
+| PK | string | `SESSION#<sha256 của token>`. **Không lưu token gốc** |
+| SK | string | `SESSION` |
+| entityType | string | `SESSION` |
+| userId | string | Tài khoản mẫu của phiên |
+| createdAt | string | ISO 8601 |
+| expiresAt | number | Giây Unix, lúc tạo cộng 12 giờ. TTL của bảng tự xoá; code vẫn tự kiểm tra hạn vì TTL xoá trễ |
+
+Bộ đếm tần suất của `POST /session` là `RATE#SESSIONS#…` trong `USER#<userId>`.
+
 ## 3. Các truy vấn chính
 
 Tất cả đều là `Query` theo `PK`, không cần `Scan` hay GSI.

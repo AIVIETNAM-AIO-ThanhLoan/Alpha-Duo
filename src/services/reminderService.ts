@@ -1,7 +1,7 @@
 /** Nhắc thanh toán khi mở app: `GET /users/{userId}/reminders`, rơi về dữ liệu mẫu khi chưa có backend. */
 import { getSeedReminders, type SeedPayment } from '../data/seed';
 import type { DataSource } from '../types';
-import { API_URL, ApiError, ApiUnavailableError, apiRequest } from './apiClient';
+import { API_URL, ApiError, ApiUnavailableError, userRequest } from './apiClient';
 
 export interface RemindersResult {
   /** Ngày tính "hôm nay" (YYYY-MM-DD, giờ Việt Nam) */
@@ -20,7 +20,7 @@ interface RemindersResponse {
 
 export async function fetchReminders(userId: string): Promise<RemindersResult> {
   try {
-    const data = await apiRequest<RemindersResponse>(`/users/${encodeURIComponent(userId)}/reminders`, { method: 'GET' });
+    const data = await userRequest<RemindersResponse>(userId, `/users/${encodeURIComponent(userId)}/reminders`, { method: 'GET' });
     return { asOf: data.asOf.slice(0, 10), items: [...data.overdue, ...data.upcoming], source: 'api' };
   } catch (err) {
     if (!(err instanceof ApiUnavailableError)) throw err;
@@ -54,7 +54,7 @@ function offline<T>(err: unknown, local: T): T {
 /** `POST /users/{userId}/reminders`. */
 export async function createReminder(userId: string, input: NewReminder, requestId: string): Promise<SeedPayment> {
   try {
-    return await apiRequest<SeedPayment>(`/users/${encodeURIComponent(userId)}/reminders`, {
+    return await userRequest<SeedPayment>(userId, `/users/${encodeURIComponent(userId)}/reminders`, {
       method: 'POST',
       body: { requestId, ...input },
     });
@@ -77,7 +77,7 @@ export async function updateReminder(userId: string, recurId: string, change: Re
   const local: SeedPayment = { recurId, ...change };
   if (isLocal(recurId)) return local;
   try {
-    return await apiRequest<SeedPayment>(reminderPath(userId, recurId), { method: 'PATCH', body: { requestId, ...change } });
+    return await userRequest<SeedPayment>(userId, reminderPath(userId, recurId), { method: 'PATCH', body: { requestId, ...change } });
   } catch (err) {
     return offline(err, local);
   }
@@ -87,7 +87,7 @@ export async function updateReminder(userId: string, recurId: string, change: Re
 export async function deleteReminder(userId: string, recurId: string, requestId: string): Promise<void> {
   if (isLocal(recurId)) return;
   try {
-    await apiRequest<unknown>(reminderPath(userId, recurId), { method: 'DELETE', body: { requestId } });
+    await userRequest<unknown>(userId, reminderPath(userId, recurId), { method: 'DELETE', body: { requestId } });
   } catch (err) {
     offline(err, undefined);
   }

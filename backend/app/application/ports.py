@@ -106,6 +106,22 @@ class ChallengeWriter(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class SessionRecord:
+    user_id: str
+    expires_at: datetime
+
+
+class SessionStore(Protocol):
+    """Session records, keyed by a hash of the token (the token itself is never stored)."""
+
+    async def create(
+        self, token_hash: str, user_id: str, created_at: datetime, expires_at: datetime
+    ) -> None: ...
+
+    async def find(self, token_hash: str) -> SessionRecord | None: ...
+
+
 class RateCounter(Protocol):
     """Per-user hit counters (RATE#<window>), each with its own expiry."""
 

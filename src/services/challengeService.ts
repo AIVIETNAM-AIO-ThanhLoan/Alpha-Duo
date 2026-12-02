@@ -1,13 +1,13 @@
 /** Thử thách giữ chuỗi (docs/api-contract.md mục 3d). Chưa có backend thì không có thử thách. */
 import type { Challenge } from '../types';
-import { ApiUnavailableError, apiRequest } from './apiClient';
+import { ApiUnavailableError, userRequest } from './apiClient';
 
 const base = (userId: string) => `/users/${encodeURIComponent(userId)}/challenge`;
 
 /** null: chưa có thử thách, hoặc đang chạy không có backend (tính năng này cần backend). */
 export async function fetchChallenge(userId: string): Promise<Challenge | null> {
   try {
-    const data = await apiRequest<{ challenge: Challenge | null }>(base(userId), { method: 'GET' });
+    const data = await userRequest<{ challenge: Challenge | null }>(userId, base(userId), { method: 'GET' });
     return data.challenge;
   } catch (err) {
     if (err instanceof ApiUnavailableError) return null;
@@ -30,12 +30,12 @@ export interface ChallengeSuggestion {
 }
 
 export async function fetchSuggestions(userId: string): Promise<ChallengeSuggestion[]> {
-  const data = await apiRequest<{ items: ChallengeSuggestion[] }>(`${base(userId)}/suggestions`, { method: 'GET' });
+  const data = await userRequest<{ items: ChallengeSuggestion[] }>(userId, `${base(userId)}/suggestions`, { method: 'GET' });
   return data.items;
 }
 
 export function startChallenge(userId: string, input: NewChallenge, requestId: string): Promise<Challenge> {
-  return apiRequest<Challenge>(base(userId), { method: 'POST', body: { requestId, ...input } });
+  return userRequest<Challenge>(userId, base(userId), { method: 'POST', body: { requestId, ...input } });
 }
 
 export interface Checkin {
@@ -45,9 +45,9 @@ export interface Checkin {
 }
 
 export function checkinChallenge(userId: string, input: Checkin, requestId: string): Promise<Challenge> {
-  return apiRequest<Challenge>(`${base(userId)}/checkin`, { method: 'POST', body: { requestId, ...input } });
+  return userRequest<Challenge>(userId, `${base(userId)}/checkin`, { method: 'POST', body: { requestId, ...input } });
 }
 
 export async function stopChallenge(userId: string, requestId: string): Promise<void> {
-  await apiRequest<unknown>(`${base(userId)}/stop`, { method: 'POST', body: { requestId } });
+  await userRequest<unknown>(userId, `${base(userId)}/stop`, { method: 'POST', body: { requestId } });
 }

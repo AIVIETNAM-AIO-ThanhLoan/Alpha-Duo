@@ -5,12 +5,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 
 from app import modules as tool_modules
-from app.adapters.api import challenge, chat, health, reminder_writes, reminders, summary
+from app.adapters.api import challenge, chat, health, reminder_writes, reminders, session, summary
 from app.adapters.api.errors import install_error_handling
 from app.adapters.clock import VietnamClock
 from app.adapters.dynamodb.challenges import DynamoChallengeWriter
@@ -19,6 +19,7 @@ from app.adapters.dynamodb.finance import DynamoFinanceReader
 from app.adapters.dynamodb.rate import DynamoRateCounter
 from app.adapters.dynamodb.recurring import DynamoRecurringWriter
 from app.adapters.dynamodb.requests import DynamoRequestLedger
+from app.adapters.dynamodb.sessions import DynamoSessionStore
 from app.adapters.dynamodb.table import open_table
 from app.adapters.model_factory import build_model
 from app.adapters.prompts import read_system_prompt
@@ -31,6 +32,7 @@ from app.application.registry import discover
 from app.application.reminder_writes import ReminderWriteService, WriteScope
 from app.application.reminders import ReminderService
 from app.application.safety import GuardedChat
+from app.application.sessions import SessionService
 from app.application.summary import SummaryService
 from app.config import BedrockSettings, DeepSeekSettings, Settings, get_settings
 
@@ -49,6 +51,7 @@ class Services:
     reminders: ReminderService
     reminder_writes: ReminderWriteService
     challenges: ChallengeService
+    sessions: SessionService
 
 
 def build_services(
@@ -96,6 +99,12 @@ def build_services(
         reminder_writes=ReminderWriteService(write_scope_for, clock, write_limiter),
         # Shares the write limiter with reminders: one budget for every write the app makes.
         challenges=ChallengeService(challenge_scope_for, clock, write_limiter),
+        sessions=SessionService(
+            DynamoSessionStore(table),
+            lambda uid: DynamoFinanceReader(table, uid),
+            clock,
+            RateLimiter(lambda uid: DynamoRateCounter(table, uid), clock, scope="sessions"),
+        ),
     )
 
 
@@ -115,6 +124,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.state.reminder_service = services.reminders
     app.state.reminder_write_service = services.reminder_writes
     app.state.challenge_service = services.challenges
+    app.state.session_service = services.sessions
     # Order matters: the last middleware added is the outermost, and CORS must wrap
     # every response, including 500s.
     install_error_handling(app)
@@ -122,14 +132,17 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Authorization"],
     )
     app.include_router(health.router)
+    app.include_router(session.router)
     app.include_router(chat.router)
-    app.include_router(summary.router)
-    app.include_router(reminders.router)
-    app.include_router(reminder_writes.router)
-    app.include_router(challenge.router)
+    # Every /users/{user_id}/... route: the user comes from the session token.
+    signed_in = [Depends(session.session_user)]
+    app.include_router(summary.router, dependencies=signed_in)
+    app.include_router(reminders.router, dependencies=signed_in)
+    app.include_router(reminder_writes.router, dependencies=signed_in)
+    app.include_router(challenge.router, dependencies=signed_in)
     return app
 
 
