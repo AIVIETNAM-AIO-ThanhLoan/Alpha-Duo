@@ -3,7 +3,7 @@ import { getAccount } from '../data/personas';
 import { getSeedStats } from '../data/seed';
 import type { AccountSummary, DataSource } from '../types';
 import { getAccountStats } from '../utils/finance';
-import { ApiUnavailableError, apiRequest } from './apiClient';
+import { ApiUnavailableError, userRequest } from './apiClient';
 
 export interface SummaryResult {
   summary: AccountSummary;
@@ -12,7 +12,7 @@ export interface SummaryResult {
 
 export async function fetchSummary(userId: string): Promise<SummaryResult> {
   try {
-    const summary = await apiRequest<AccountSummary>(`/users/${encodeURIComponent(userId)}/summary`, { method: 'GET' });
+    const summary = await userRequest<AccountSummary>(userId, `/users/${encodeURIComponent(userId)}/summary`, { method: 'GET' });
     return { summary, source: 'api' };
   } catch (err) {
     if (!(err instanceof ApiUnavailableError)) throw err;
