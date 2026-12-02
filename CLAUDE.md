@@ -17,9 +17,9 @@ Nhóm: Loan (giao diện `src/`, prompt `backend/app/prompts/`, tình huống th
 ## Công nghệ
 - Giao diện: Vite + React + TypeScript + Tailwind CSS (build tĩnh, deploy AWS Amplify).
 - Backend: **Python 3.12 + FastAPI**, chạy trên AWS Lambda qua adapter Mangum. Schema bằng Pydantic v2, cấu hình bằng `pydantic-settings`. Hạ tầng viết bằng AWS SAM (`template.yaml`).
-- AI: Amazon Bedrock (Amazon Nova Pro, dự phòng Nova Lite) qua `boto3`, dùng Converse API có tool use. Model chọn bằng `BEDROCK_MODEL_ID`; không làm đọc ảnh hoá đơn.
+- AI: DeepSeek (`deepseek-chat`) làm model chính, Amazon Bedrock Nova Pro dự phòng (Converse API có tool use). Chọn bằng `LLM_PROVIDER`; khoá DeepSeek chỉ ở backend qua tham số CloudFormation `DeepSeekApiKey`, không đưa vào repo; không làm đọc ảnh hoá đơn.
 - Dữ liệu: DynamoDB, một bảng `ViBan`.
-- Ngân sách AWS chỉ 20$, dành cho Bedrock. Không tạo tài nguyên chạy 24/7 (không dùng RDS, NAT Gateway).
+- Ngân sách AWS chỉ 20$, dành cho Bedrock (dự phòng); DeepSeek tính phí riêng. Không tạo tài nguyên chạy 24/7 (không dùng RDS, NAT Gateway).
 
 ## Kiến trúc: ba lớp, phụ thuộc chỉ trỏ vào trong
 ```
@@ -88,7 +88,7 @@ class Tool(Protocol[I, O]):
 
 ## Kiểm thử
 - Mỗi tool có test tự động (`pytest`) và khoảng 10 tình huống trong `scenarios.json` (có cả câu khó: viết tắt, không dấu, đang vội, cố tình tiêm lệnh).
-- Test tự động dùng AI giả và DynamoDB giả (ví dụ `moto`), **không gọi Bedrock thật**. Tình huống thử AI gọi Bedrock thật chỉ chạy tay trước khi gộp module AI vì mỗi lần gọi đều tốn tiền.
+- Test tự động dùng AI giả và DynamoDB giả (ví dụ `moto`), **không gọi Bedrock thật**. Tình huống thử AI gọi Bedrock thật (scenario runner có tuỳ chọn `--provider deepseek` để gọi DeepSeek) chỉ chạy tay trước khi gộp module AI vì mỗi lần gọi đều tốn tiền.
 - Thao tác tiền phải có test: gọi hai lần cùng mã yêu cầu chỉ tạo một kết quả.
 - Đã chạy test và lint trước khi báo xong việc.
 
