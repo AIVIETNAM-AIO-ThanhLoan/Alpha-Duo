@@ -79,7 +79,7 @@ SAM hỏi tên stack (ví dụ `viban-backend`), region (`ap-southeast-1`), rồ
 | `AllowedOrigins` | `https://main.<id>.amplifyapp.com,http://localhost:5173` | Đúng địa chỉ giao diện, cách nhau bằng dấu phẩy, không có `/` cuối. **Không dùng `*`** (backend từ chối khi khởi động) |
 | `TableName` | `ViBan` (mặc định) | Đổi tên nếu muốn chạy song song một stack thử |
 | `ExecutionRoleArn` | `arn:aws:iam::<ACCOUNT_ID>:role/hackathon-bedrock-lambda` | Role có sẵn cho Lambda, không có mặc định. Lý do ở mục 3.2 |
-| `BedrockModelId` | `apac.amazon.nova-pro-v1:0` (mặc định) | Nova Pro, model chạy thật. Dự phòng rẻ hơn: Nova Lite (mục 3.1). Không ghi cứng trong code |
+| `BedrockModelId` | `apac.amazon.nova-pro-v1:0` (mặc định) | Nova Pro, model dự phòng khi DeepSeek lỗi (mục 3.0), hoặc model chính khi `LlmProvider=bedrock`. Dự phòng rẻ hơn: Nova Lite (mục 3.1). Không ghi cứng trong code |
 | `BedrockRegion` | `ap-southeast-1` (mặc định) | Region gọi Bedrock |
 | `BedrockMaxTokens` | `800` (mặc định) | Số token đầu ra tối đa mỗi lần gọi model |
 | `LlmProvider` | `deepseek` (mặc định) | Model trả lời chat. `deepseek` tự quay về Bedrock khi DeepSeek lỗi/chậm hoặc khi key trống; `bedrock` = chỉ dùng Bedrock. Mục 3.0 |
@@ -117,7 +117,8 @@ unset DEEPSEEK_API_KEY
 
 | Model / ID | Kết quả |
 |---|---|
-| `apac.amazon.nova-pro-v1:0` (Nova Pro) | Model chạy thật, đang deploy. Theo docs/quan-ly-chi-phi.md của nhóm, Nova Pro cho kết quả chính xác hơn Nova Lite trong các lượt thử. Trước khi thêm label vào tool runway: thử tay ngày 30/11, 3/5 lần đúng số ngày tới lương (2 lần đọc nhầm ngày lương 05/12 thành 5 ngày). Sau khi thêm label (tool runway 2.1.0): thử tay ngày 30/11 trên stack thật, Minh 5/5 lần đúng '10 ngày', Lan 3/3 lần đúng '15 ngày'. Mẫu nhỏ, chưa phải kiểm chứng đầy đủ nên vẫn cần chạy lại các câu hỏi về số liệu với đúng model sẽ demo. |
+| `deepseek-chat` (DeepSeek) | **Model chính** từ PR #60 (mục 3.0, ADR 0008). Thử tay ngày 02/12/2026 trên stack thật: hỏi "còn mấy ngày nữa đến lương?" Minh 5/5 lần "10 ngày", Lan 3/3 lần "15 ngày"; tiền thiếu của Minh 2.406.071đ; `can_afford` mua 800.000đ thì thiếu 3.206.071đ. Mẫu nhỏ, chưa phải kiểm chứng đầy đủ |
+| `apac.amazon.nova-pro-v1:0` (Nova Pro) | **Dự phòng** khi DeepSeek lỗi (trước PR #60 là model chính). Các số đo dưới đây là của Nova Pro. Theo docs/quan-ly-chi-phi.md của nhóm, Nova Pro cho kết quả chính xác hơn Nova Lite trong các lượt thử. Trước khi thêm label vào tool runway: thử tay ngày 30/11, 3/5 lần đúng số ngày tới lương (2 lần đọc nhầm ngày lương 05/12 thành 5 ngày). Sau khi thêm label (tool runway 2.1.0): thử tay ngày 30/11 trên stack thật, Minh 5/5 lần đúng '10 ngày', Lan 3/3 lần đúng '15 ngày'. Mẫu nhỏ, chưa phải kiểm chứng đầy đủ nên vẫn cần chạy lại các câu hỏi về số liệu với đúng model sẽ demo. |
 | `apac.amazon.nova-lite-v1:0` (Nova Lite) | **Dự phòng rẻ hơn.** Từng chép sai số tiền khi thử, chỉ dùng khi cần tiết kiệm hoặc Nova Pro không gọi được |
 | `global.anthropic.claude-sonnet-4-6` | Gọi thành công bằng user của bạn, nhưng role của Lambda **không có quyền Claude**, nên không dùng được trên bản deploy |
 | Claude Haiku 5.5, Claude Sonnet 5, Claude Sonnet 5.5 | Báo *not available for this account* |
@@ -262,9 +263,9 @@ sam delete --stack-name viban-backend
 ## 7. Chi phí (ngân sách 20$)
 
 - **AWS Budgets**: đặt ngân sách tháng với cảnh báo email ở 10$ và 15$ trước khi deploy lần đầu.
-- **Tiền chủ yếu nằm ở Bedrock.** Nova Pro (model chạy thật) đắt hơn Nova Lite (dự phòng); tra giá hiện tại của model đang deploy trên trang giá Bedrock và dùng đúng giá đó cho `tools.run_scenarios`. Các lớp đã giới hạn trong code: 10 tin/phút và 200 tin/ngày mỗi người, tối đa 3 vòng gọi tool mỗi tin, `BedrockMaxTokens` = 800, hạn chót 22 giây mỗi yêu cầu, API Gateway 5 yêu cầu/giây. Muốn chặt hơn thì giảm `BedrockMaxTokens` hoặc tắt bớt tool qua `EnabledTools`.
+- **Tiền chủ yếu nằm ở model.** DeepSeek là model chính, tính tiền theo tài khoản DeepSeek, ngoài AWS (mục 3.0). Bedrock chỉ tốn khi dự phòng; Nova Pro đắt hơn Nova Lite. Tra giá hiện tại của model đang dùng trên trang giá DeepSeek hoặc Bedrock và dùng đúng giá đó cho `tools.run_scenarios`. Các lớp đã giới hạn trong code: 10 tin/phút và 200 tin/ngày mỗi người, tối đa 3 vòng gọi tool mỗi tin, `BedrockMaxTokens` = 800, hạn chót 22 giây mỗi yêu cầu, API Gateway 5 yêu cầu/giây. Muốn chặt hơn thì giảm `BedrockMaxTokens` hoặc tắt bớt tool qua `EnabledTools`.
 - Hạn mức (quota) Bedrock của tài khoản xem trong **Service Quotas**; giảm quota không phải lúc nào cũng làm được, nên dựa vào Budgets và các giới hạn trên.
-- **Scenario runner** (`python -m tools.run_scenarios`) gọi Bedrock thật:
+- **Scenario runner** (`python -m tools.run_scenarios`) gọi Bedrock thật (có tuỳ chọn `--provider deepseek` để gọi DeepSeek):
   - Mặc định chỉ chạy thử, không gửi gì. Chỉ gửi khi có `--spend`.
   - Luôn truyền giá đúng của model đang dùng (`--input-price`, `--output-price`, USD cho 1 triệu token) và giữ `--cap` (mặc định 1$).
   - Không đặt lệnh này vào CI, cron hay script tự chạy.

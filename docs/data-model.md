@@ -112,6 +112,7 @@ Khoản phải chi đều đặn: tiền trọ, điện nước, gym, đi chợ 
 | active | boolean | `POST` ghi `true`, `DELETE` ghi `false`. Khi đọc, thiếu thuộc tính này được coi là `true` |
 | deletedBy | string? | `requestId` của lần `DELETE` đã xoá. Nhờ vậy chạy lại đúng yêu cầu đó vẫn thành công, yêu cầu xoá khác nhận `404` |
 | expiresAt | number? | Giây Unix, thuộc tính TTL của bảng: thời điểm xoá mềm cộng 30 ngày. Chỉ ghi khi xoá bản ghi có mã bắt đầu bằng `u-` |
+| kind | string? | Chỉ ghi khi bằng `collect`: tiền bạn bè nợ người dùng (lời nhắc đòi tiền, ADR 0006). Thiếu thuộc tính này nghĩa là `pay` (khoản người dùng phải trả), nên bản ghi cũ giữ nguyên nghĩa. Khoản `collect` hiện trên thẻ nhắc nhưng **không** được trừ khi dự báo, không có trong tool `recurring_expenses` và không cộng vào `upcomingTotal` |
 
 - **Xoá là xoá mềm** (`active = false`, kèm `expiresAt` nếu mã bắt đầu bằng `u-`), không xoá vật lý ngay: API không gọi `DeleteItem`, DynamoDB tự dọn sau khi `expiresAt` qua. Bản ghi khác (ví dụ dữ liệu mẫu) không có `expiresAt` và được giữ lại, vì nếu mất bản ghi thì `REMIND` quá hạn của nó sẽ hiện lại.
 - **Không ghi đè nhầm:** tạo dùng điều kiện `attribute_not_exists(SK)`. Sửa dùng điều kiện bản ghi tồn tại và còn hoạt động, chỉ ghi thuộc tính thay đổi. Xoá chỉ chạy khi bản ghi tồn tại và còn hoạt động, hoặc đã bị chính `requestId` đó xoá.
@@ -220,7 +221,20 @@ Vì vậy lưu rồi xoá bằng cùng một `requestId` là hai bản ghi khác
 - Gửi lại một `requestId` đã có kết quả không bị đếm. Yêu cầu đã qua bước kiểm tra đầu vào rồi mới lỗi (ví dụ `404 REMINDER_NOT_FOUND`, quá 50 khoản, ngày trước hôm nay) vẫn bị đếm. `404 USER_NOT_FOUND` thì không.
 - Ngày và phút ở đây theo giờ thật, không theo `DEMO_TODAY`.
 
-### 2.8. Phiên (`SESSION`)
+### 2.8. Thử thách tiết kiệm (`CHALLENGE`)
+
+Hai loại bản ghi, cùng tiền tố `CHALLENGE#` nên một truy vấn đọc được cả thử thách và các ngày của nó.
+
+| Bản ghi | SK | Thuộc tính |
+|---|---|---|
+| Thử thách | `CHALLENGE#<challengeId>` | `entityType = CHALLENGE`, challengeId (`c-<requestId>`), title, keyword (chữ người dùng chọn, chỉ là dữ liệu), dailyAmount (đồng), targetDays (3–30, không có với chuỗi không giới hạn), startDate (`YYYY-MM-DD`), status (`active` \| `completed` \| `stopped`), rescuesLeft (mặc định 1), rescuedDays (tập ngày đã cứu, để cứu lại cùng ngày không trừ lượt lần hai), createdAt |
+| Ngày ghi nhận | `CHALLENGE#<challengeId>#DAY#<YYYY-MM-DD>` | `entityType = CHALLENGE_DAY`, challengeId, day, result (`kept` \| `missed` \| `rescued`), requestId, createdAt |
+
+- Mỗi ngày chỉ có một bản ghi (`attribute_not_exists(SK)`); ngày đã qua mà không có bản ghi được tính là lỡ.
+- Chỉ API ghi; tool `savings_challenge` chỉ đọc qua `FinanceReader.latest_challenge()`.
+- Dừng thử thách là đổi `status = stopped`, không xoá bản ghi.
+
+### 2.9. Phiên (`SESSION`)
 
 Một bản ghi cho mỗi token phiên (ADR 0007). Nằm ngoài phân vùng `USER#` vì token được tra trước khi biết người dùng.
 
@@ -281,6 +295,9 @@ Quyền DynamoDB tối thiểu cho từng tool (quy tắc an toàn số 3 trong 
 |---|---|---|
 | `runway` | PROFILE, RECUR, TX | – |
 | `recurring_expenses` | RECUR, REMIND | – |
+| `split_bill` | – (chỉ tính từ số người dùng nói, gợi ý lời nhắc qua `/chat`) | – |
+| `savings_challenge` | TX (`note`, `merchant` để gợi ý khoản), CHALLENGE | – (chỉ soạn bản nháp qua `/chat`) |
+| API thử thách | PROFILE, CHALLENGE | CHALLENGE, REQ, RATE |
 | `reminders` (giai đoạn 2) | RECUR, REMIND | REMIND (`status`) |
 | `profile` (giai đoạn 2) | PROFILE, MSG | PROFILE (`writingStyle`, `spendingHabits`, `recentMood`) |
 | Lớp API (`/chat`) | PROFILE (điền prompt), CONV, MSG | CONV, MSG |

@@ -6,6 +6,7 @@ PROFILE_SK = "PROFILE"
 RECUR_PREFIX = "RECUR#"
 REMIND_PREFIX = "REMIND#"
 TX_PREFIX = "TX#"
+CHALLENGE_PREFIX = "CHALLENGE#"
 # "~" sorts after every character used in ISO timestamps and ids (digits, letters, # - + : .),
 # so appending it makes a range's upper bound include everything on that day.
 RANGE_END = "~"
@@ -31,3 +32,12 @@ def tx_range(start: date, end: date) -> tuple[str, str]:
     already the local date.
     """
     return f"{TX_PREFIX}{start.isoformat()}", f"{TX_PREFIX}{end.isoformat()}{RANGE_END}"
+
+
+def challenge_sk(challenge_id: str) -> str:
+    return f"{CHALLENGE_PREFIX}{challenge_id}"
+
+
+def challenge_day_sk(challenge_id: str, day: date) -> str:
+    """Sorts right after its challenge, so one prefix query reads both."""
+    return f"{CHALLENGE_PREFIX}{challenge_id}#DAY#{day.isoformat()}"

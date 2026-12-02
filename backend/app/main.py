@@ -10,9 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 
 from app import modules as tool_modules
-from app.adapters.api import chat, health, reminder_writes, reminders, session, summary
+from app.adapters.api import challenge, chat, health, reminder_writes, reminders, session, summary
 from app.adapters.api.errors import install_error_handling
 from app.adapters.clock import VietnamClock
+from app.adapters.dynamodb.challenges import DynamoChallengeWriter
 from app.adapters.dynamodb.conversations import DynamoConversationStore
 from app.adapters.dynamodb.finance import DynamoFinanceReader
 from app.adapters.dynamodb.rate import DynamoRateCounter
@@ -22,6 +23,7 @@ from app.adapters.dynamodb.sessions import DynamoSessionStore
 from app.adapters.dynamodb.table import open_table
 from app.adapters.model_factory import build_model
 from app.adapters.prompts import read_system_prompt
+from app.application.challenges import ChallengeScope, ChallengeService
 from app.application.chat import ChatService, Clock, UserScope
 from app.application.limits import RateLimiter
 from app.application.llm import LanguageModel
@@ -48,6 +50,7 @@ class Services:
     summary: SummaryService
     reminders: ReminderService
     reminder_writes: ReminderWriteService
+    challenges: ChallengeService
     sessions: SessionService
 
 
@@ -80,6 +83,13 @@ def build_services(
             DynamoRequestLedger(table, user_id),
         )
 
+    def challenge_scope_for(user_id: str) -> ChallengeScope:
+        return ChallengeScope(
+            DynamoFinanceReader(table, user_id),
+            DynamoChallengeWriter(table, user_id),
+            DynamoRequestLedger(table, user_id),
+        )
+
     write_limiter = RateLimiter(lambda uid: DynamoRateCounter(table, uid), clock, scope="reminders")
     limiter = RateLimiter(lambda uid: DynamoRateCounter(table, uid), clock)
     return Services(
@@ -87,6 +97,8 @@ def build_services(
         summary=SummaryService(lambda uid: DynamoFinanceReader(table, uid), clock),
         reminders=ReminderService(lambda uid: DynamoFinanceReader(table, uid), clock),
         reminder_writes=ReminderWriteService(write_scope_for, clock, write_limiter),
+        # Shares the write limiter with reminders: one budget for every write the app makes.
+        challenges=ChallengeService(challenge_scope_for, clock, write_limiter),
         sessions=SessionService(
             DynamoSessionStore(table),
             lambda uid: DynamoFinanceReader(table, uid),
@@ -111,6 +123,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.state.summary_service = services.summary
     app.state.reminder_service = services.reminders
     app.state.reminder_write_service = services.reminder_writes
+    app.state.challenge_service = services.challenges
     app.state.session_service = services.sessions
     # Order matters: the last middleware added is the outermost, and CORS must wrap
     # every response, including 500s.
@@ -129,6 +142,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(summary.router, dependencies=signed_in)
     app.include_router(reminders.router, dependencies=signed_in)
     app.include_router(reminder_writes.router, dependencies=signed_in)
+    app.include_router(challenge.router, dependencies=signed_in)
     return app
 
 

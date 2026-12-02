@@ -9,11 +9,25 @@ interface Props {
   messages: ChatMessage[];
   isTyping: boolean;
   onAlertAction: (messageId: string, action: AlertAction) => void;
+  onCreateSuggested: (message: ChatMessage) => Promise<void>;
+  onDismissSuggested: (messageId: string) => void;
+  onStartChallenge: (message: ChatMessage) => Promise<void>;
+  onDismissChallenge: (messageId: string) => void;
   /** Thẻ nhắc thanh toán, hiện như tin đầu tiên của trợ lý */
   reminderCard?: ReactNode;
 }
 
-export default function ChatWindow({ persona, messages, isTyping, onAlertAction, reminderCard }: Props) {
+export default function ChatWindow({
+  persona,
+  messages,
+  isTyping,
+  onAlertAction,
+  onCreateSuggested,
+  onDismissSuggested,
+  onStartChallenge,
+  onDismissChallenge,
+  reminderCard,
+}: Props) {
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -30,7 +44,15 @@ export default function ChatWindow({ persona, messages, isTyping, onAlertAction,
             <p className="text-center text-[11px] text-ink-subtle">Hôm nay</p>
             {reminderCard}
             {messages.map((m) => (
-              <MessageBubble key={m.id} message={m} onAlertAction={onAlertAction} />
+              <MessageBubble
+                key={m.id}
+                message={m}
+                onAlertAction={onAlertAction}
+                onCreateSuggested={onCreateSuggested}
+                onDismissSuggested={onDismissSuggested}
+                onStartChallenge={onStartChallenge}
+                onDismissChallenge={onDismissChallenge}
+              />
             ))}
             {isTyping && <TypingIndicator />}
           </div>

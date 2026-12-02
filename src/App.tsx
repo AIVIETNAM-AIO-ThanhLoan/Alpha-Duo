@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ChallengePicker from './components/ChallengePicker';
 import ChatInput from './components/ChatInput';
 import ChatWindow from './components/ChatWindow';
 import Header from './components/Header';
@@ -7,16 +8,22 @@ import PhoneFrame from './components/PhoneFrame';
 import ReminderCard from './components/ReminderCard';
 import ReminderSheet from './components/ReminderSheet';
 import SuggestionChips from './components/SuggestionChips';
+import StreakBar from './components/StreakBar';
+import StreakCard from './components/StreakCard';
+import StreakChip from './components/StreakChip';
 import SummaryCard from './components/SummaryCard';
 import { APP_CONFIG } from './config';
 import { DEFAULT_ACCOUNT_ID, getAccount } from './data/personas';
+import { useChallenge } from './hooks/useChallenge';
 import { useReminders } from './hooks/useReminders';
 import { useSummary } from './hooks/useSummary';
 import { useTheme } from './hooks/useTheme';
 import { ApiError } from './services/apiClient';
 import { sendMessage } from './services/chatService';
 import type { AlertAction, AlertData, ChatMessage, DataSource } from './types';
+import { newRequestId } from './services/apiClient';
 import { uid } from './utils/format';
+import { addressee } from './utils/streak';
 import {
   clearHistory,
   loadConversationId,
@@ -66,6 +73,9 @@ export default function App() {
   const { summary, loading: summaryLoading } = useSummary(personaId, summaryVersion, setDataSource);
   const reloadSummary = useCallback(() => setSummaryVersion((v) => v + 1), []);
   const reminders = useReminders(personaId, reloadSummary);
+  const streak = useChallenge(personaId);
+  const [streakOpen, setStreakOpen] = useState(false);
+  const [challengePickerOpen, setChallengePickerOpen] = useState(false);
 
   const send = useCallback(
     async (text: string) => {
@@ -111,6 +121,34 @@ export default function App() {
     setPersonaId(id);
   };
 
+  const setSuggestionState = (messageId: string, state: ChatMessage['suggestionState']) =>
+    setMessages((m) => m.map((msg) => (msg.id === messageId ? { ...msg, suggestionState: state } : msg)));
+
+  /** Người dùng bấm "Tạo lời nhắc": lúc này mới ghi, bằng API lời nhắc thường. */
+  const handleCreateSuggested = async (message: ChatMessage) => {
+    if (!message.suggestion || !message.suggestionRequestId) return;
+    await reminders.addSuggested(message.suggestion, message.suggestionRequestId);
+    setSuggestionState(message.id, 'saved');
+  };
+
+  const setChallengeState = (messageId: string, state: ChatMessage['challengeState']) =>
+    setMessages((m) => m.map((msg) => (msg.id === messageId ? { ...msg, challengeState: state } : msg)));
+
+  /** Người dùng bấm "Bắt đầu": lúc này mới tạo thử thách, bằng API thử thách. */
+  const handleStartChallenge = async (message: ChatMessage) => {
+    const draft = message.challengeDraft;
+    if (!draft || !message.challengeRequestId) return;
+    const { keyword, targetDays, dailyAmount } = draft;
+    await streak.start({ keyword, targetDays, dailyAmount }, message.challengeRequestId);
+    setChallengeState(message.id, 'started');
+  };
+
+  /** Chip "Giữ chuỗi" và nút "Chọn thử thách tiếp theo": mở bảng chọn, không gửi tin vào chat. */
+  const suggestChallenge = () => {
+    setStreakOpen(false);
+    setChallengePickerOpen(true);
+  };
+
   const handleAlertAction = (messageId: string, action: AlertAction) => {
     setMessages((m) => m.map((msg) => (msg.id === messageId ? { ...msg, resolved: true } : msg)));
     if (action.reply) send(action.reply);
@@ -120,11 +158,23 @@ export default function App() {
     <PhoneFrame>
       <Header persona={persona} isTyping={isTyping} dataSource={dataSource} theme={theme} onToggleTheme={toggleTheme} onOpenPersonaPicker={() => setPickerOpen(true)} onNewChat={() => resetChat(personaId)} />
       <SummaryCard key={persona.userId} persona={persona} summary={summary} loading={summaryLoading} fromApi={dataSource === 'api'} />
+      {streak.challenge && streak.challenge.phase !== 'ended' && (
+        <StreakBar
+          challenge={streak.challenge}
+          busy={streak.busy}
+          onOpen={() => setStreakOpen(true)}
+          onRescueYesterday={() => streak.checkin({ result: 'missed', rescue: true, day: 'yesterday' }).catch(() => setStreakOpen(true))}
+        />
+      )}
       <ChatWindow
         persona={persona}
         messages={messages}
         isTyping={isTyping}
         onAlertAction={handleAlertAction}
+        onCreateSuggested={handleCreateSuggested}
+        onDismissSuggested={(id) => setSuggestionState(id, 'dismissed')}
+        onStartChallenge={handleStartChallenge}
+        onDismissChallenge={(id) => setChallengeState(id, 'dismissed')}
         reminderCard={
           // Đang nối API thật mà nhắc vẫn là dữ liệu mẫu thì không hiện, tránh trộn số.
           reminders.data && (reminders.data.source === 'api' || dataSource !== 'api') ? (
@@ -139,7 +189,12 @@ export default function App() {
         }
       />
       <div className="bg-surface">
-        <SuggestionChips suggestions={persona.suggestions} disabled={isTyping} onPick={(s) => send(s)} />
+        <SuggestionChips
+          leading={<StreakChip challenge={streak.challenge} disabled={isTyping} onSuggest={suggestChallenge} onOpen={() => setStreakOpen(true)} />}
+          suggestions={persona.suggestions}
+          disabled={isTyping}
+          onPick={(s) => send(s)}
+        />
       </div>
       <ChatInput disabled={isTyping} onSend={send} onAddReminder={reminders.data ? reminders.openNew : undefined} />
       {reminders.data && (
@@ -152,12 +207,41 @@ export default function App() {
           onClose={reminders.closeSheet}
         />
       )}
+      {streak.challenge && (
+        <StreakCard
+          open={streakOpen}
+          challenge={streak.challenge}
+          you={addressee(persona.profile.writingStyle.addressing)}
+          busy={streak.busy}
+          error={streak.error}
+          cheer={streak.cheer}
+          onCheckin={streak.checkin}
+          onStop={async () => {
+            await streak.stop();
+            setStreakOpen(false);
+          }}
+          onNewChallenge={suggestChallenge}
+          onClose={() => {
+            setStreakOpen(false);
+            streak.clearError();
+          }}
+        />
+      )}
+      <ChallengePicker
+        open={challengePickerOpen}
+        userId={personaId}
+        onStart={async (input, requestId) => {
+          await streak.start(input, requestId);
+          setStreakOpen(true);
+        }}
+        onClose={() => setChallengePickerOpen(false)}
+      />
       <PersonaPicker open={pickerOpen} currentId={personaId} onSelect={handleSelectPersona} onClose={() => setPickerOpen(false)} />
     </PhoneFrame>
   );
 }
 
-type Reply = Pick<ChatMessage, 'content' | 'kind' | 'alert'>;
+type Reply = Pick<ChatMessage, 'content' | 'kind' | 'alert' | 'suggestion' | 'suggestionRequestId' | 'challengeDraft' | 'challengeRequestId'>;
 
 /** Lấy câu trả lời cho một tin nhắn; không bao giờ ném lỗi, lỗi được đổi thành câu tiếng Việt. */
 async function replyTo(
@@ -174,7 +258,11 @@ async function replyTo(
   try {
     const result = await sendMessage({ userId, message: text, conversationId });
     onMeta(result.conversationId, result.source);
-    return { content: result.reply };
+    return {
+      content: result.reply,
+      ...(result.suggestion && { suggestion: result.suggestion, suggestionRequestId: newRequestId() }),
+      ...(result.challengeDraft && { challengeDraft: result.challengeDraft, challengeRequestId: newRequestId() }),
+    };
   } catch (err) {
     return { content: err instanceof ApiError ? err.message : GENERIC_ERROR };
   }

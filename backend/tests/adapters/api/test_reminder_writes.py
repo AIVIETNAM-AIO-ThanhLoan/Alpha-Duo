@@ -308,4 +308,10 @@ def test_user_text_reaches_the_tool_as_plain_data(env: Env) -> None:
 def test_tools_only_ever_get_the_read_only_port() -> None:
     assert [f.name for f in fields(ToolContext)] == ["user_id", "today", "finance"]
     public = {n for n in vars(DynamoFinanceReader) if not n.startswith("_")}
-    assert public == {"get_profile", "list_recurring", "list_reminders", "list_transactions"}
+    assert public == {
+        "get_profile",
+        "list_recurring",
+        "list_reminders",
+        "list_transactions",
+        "latest_challenge",
+    }

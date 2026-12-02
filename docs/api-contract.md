@@ -75,8 +75,22 @@ Backend tự đọc lịch sử cuộc trò chuyện từ DynamoDB (`CONV#<convI
 | `reply` | string | Markdown cơ bản: `**đậm**`, `*nghiêng*`, danh sách `- ` và `1. `. Tối đa khoảng 2000 ký tự |
 | `conversationId` | string | Giao diện lưu lại để gửi kèm các tin sau |
 | `requestId` | string | Lặp lại `requestId` của yêu cầu |
+| `suggestedReminder` | object? | Chỉ có khi trợ lý gợi ý một lời nhắc (hiện chỉ tool `split_bill`). **Chưa lưu gì.** Dạng `{ name, amount, dueDate, kind }`, `kind` là `"collect"` (đòi tiền bạn bè) hoặc `"pay"` (gửi trả bạn). Giao diện hiện thẻ có nút; người dùng bấm thì gửi đúng bốn giá trị này tới `POST /users/{userId}/reminders` (mục 3c) với `requestId` mới. Gửi lại cùng `requestId` của `/chat` thì nhận lại câu trả lời cũ nhưng không có trường này |
 
-> Về sau có thể thêm trường tuỳ chọn (ví dụ `cards` cho thẻ nhắc thanh toán). Giao diện bỏ qua các trường nó không biết.
+Ví dụ khi có gợi ý:
+
+```json
+{
+  "reply": "Mỗi người **300.000đ** nha...",
+  "conversationId": "conv-7f3a9c",
+  "requestId": "1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b",
+  "suggestedReminder": { "name": "Đòi tiền đi ăn", "amount": 900000, "dueDate": "2026-11-26", "kind": "collect" }
+}
+```
+
+| `suggestedChallenge` | object? | Chỉ có khi tool `savings_challenge` soạn bản nháp thử thách. **Chưa tạo gì.** Dạng `{ title, keyword, targetDays, dailyAmount, savedIfComplete }`. Giao diện hiện thẻ "Bắt đầu thử thách"; người dùng bấm "Bắt đầu" thì gửi `keyword`, `targetDays`, `dailyAmount` tới `POST /users/{userId}/challenge` (mục 3d) |
+
+> Giao diện bỏ qua các trường nó không biết.
 
 ## 3. `GET /users/{userId}/summary`: số liệu cho thẻ tóm tắt
 
@@ -157,7 +171,8 @@ Dùng cùng hàm với tool `recurring_expenses`, để thẻ nhắc và câu tr
 | `overdue` | list | Lời nhắc chưa trả (`REMIND` có `status = pending`) với `dueDate` trước hôm nay, cũ nhất trước |
 | `upcoming` | list | Khoản cố định (`RECUR`) đến hạn từ hôm nay tới hết 7 ngày sau, theo ngày. Khoản đến hạn hôm nay chỉ có khi chưa trả; phần hôm nay chỉ có ở thẻ, `upcoming` của tool `recurring_expenses` vẫn tính từ ngày mai |
 | `recurId`, `name`, `dueDate`, `amount` | string, string, date, int | Mỗi phần tử của `overdue` và `upcoming` có cùng dạng này. `amount` tính bằng đồng |
-| `upcomingTotal` | int | Tổng `amount` của `upcoming` (đồng); giao diện không phải tự cộng |
+| `kind` | `"collect"`? | Chỉ có ở lời nhắc đòi tiền bạn bè. Không có trường này nghĩa là khoản phải trả |
+| `upcomingTotal` | int | Tổng `amount` của các khoản **phải trả** trong `upcoming` (đồng), không tính `kind = "collect"`; giao diện không phải tự cộng |
 | `asOf` | datetime | Thời điểm tính |
 
 **Lỗi:** `404 USER_NOT_FOUND` như mục 4.
@@ -166,11 +181,11 @@ Dùng cùng hàm với tool `recurring_expenses`, để thẻ nhắc và câu tr
 
 ## 3c. Ghi lời nhắc: `POST`, `PATCH`, `DELETE`
 
-Ba thao tác này ghi vào khoản cố định (`RECUR`) của đúng `userId` trên đường dẫn. `GET /reminders` (mục 3b), tool `recurring_expenses` và tool `runway` đọc cùng dữ liệu nên thấy thay đổi ngay. Chỉ API ghi được; tool của AI vẫn chỉ đọc.
+Ba thao tác này ghi vào khoản cố định (`RECUR`) của đúng `userId` trên đường dẫn. `GET /reminders` (mục 3b), tool `recurring_expenses` và tool `runway` đọc cùng dữ liệu nên thấy thay đổi ngay. Chỉ API ghi được; tool của AI vẫn chỉ đọc (tool `split_bill` chỉ gợi ý qua `suggestedReminder` ở mục 2).
 
 | Thao tác | Body | Trả về |
 |---|---|---|
-| `POST /users/{userId}/reminders` | `{ requestId, name, amount, dueDate, repeat? }` | `201` và `{ recurId, name, dueDate, amount }` |
+| `POST /users/{userId}/reminders` | `{ requestId, name, amount, dueDate, repeat?, kind? }` | `201` và `{ recurId, name, dueDate, amount, kind? }` |
 | `PATCH /users/{userId}/reminders/{recurId}` | `{ requestId, name?, amount?, dueDate? }`, có ít nhất một trường cần sửa | `200` và `{ recurId, name, dueDate, amount }` |
 | `DELETE /users/{userId}/reminders/{recurId}` | `{ requestId }` | `200` và `{ recurId }` |
 
@@ -187,6 +202,7 @@ Ví dụ body của `POST`:
 | `amount` | Số nguyên đồng, từ 1 đến 1.000.000.000 (không nhận chuỗi hay số thập phân) |
 | `dueDate` | `YYYY-MM-DD`, từ hôm nay đến hết 5 năm tới (tính 366 ngày mỗi năm). Riêng `PATCH` được gửi lại ngày đang hiện trên thẻ, kể cả đã quá hạn; khi đó lịch giữ nguyên |
 | `repeat` | Chỉ có ở `POST`: `"none"` (mặc định, trả một lần) hoặc `"monthly"` (hàng tháng, kể từ `dueDate`) |
+| `kind` | Chỉ có ở `POST`: `"pay"` (mặc định, khoản phải trả) hoặc `"collect"` (đòi tiền bạn bè: hiện trên thẻ, không trừ khi dự báo). Không đổi được bằng `PATCH`. Phản hồi chỉ có `kind` khi là `"collect"` |
 
 Trường lạ và trường có giá trị `null` đều bị từ chối.
 
@@ -205,6 +221,61 @@ Trường lạ và trường có giá trị `null` đều bị từ chối.
 - Gửi lại cùng `requestId` trong 10 phút: trả đúng kết quả lần đầu, không ghi lần hai và không tính vào giới hạn tần suất. Body của lần gửi lại không được xét ngoài bước kiểm tra đầu vào.
 - Phạm vi của `requestId` là một người dùng và một thao tác (với `PATCH` và `DELETE` thì thêm `recurId`). Lưu rồi xoá bằng cùng `requestId` vẫn chạy cả hai.
 - Lần đầu còn đang xử lý: chờ rồi trả cùng kết quả, quá thời gian chờ thì `500 INTERNAL`. Lần đầu bị lỗi: gửi lại thì được xử lý lại.
+
+## 3d. Thử thách tiết kiệm giữ chuỗi
+
+Mỗi người có tối đa **một thử thách đang chạy**. Mặc định là **chuỗi không giới hạn** (kiểu chuỗi TikTok): giữ được bao nhiêu ngày thì chuỗi dài bấy nhiêu, lỡ một ngày (không cứu) thì chuỗi về 0 nhưng thử thách vẫn chạy, chỉ kết thúc khi bấm dừng. Có `targetDays` thì là thử thách có hạn. Mọi số liệu (chuỗi, tiền tiết kiệm, ngày còn lại) do backend tính; giao diện chỉ hiển thị, không tự cộng.
+
+| Thao tác | Body | Trả về |
+|---|---|---|
+| `GET /users/{userId}/challenge` | – | `200 { challenge: Challenge \| null }`: thử thách mới nhất chưa bị dừng (đang chạy, đã hoàn thành hoặc đã kết thúc) |
+| `GET /users/{userId}/challenge/suggestions` | – | `200 { items: [{ keyword, dailyAmount }] }`: 2 khoản người dùng hay chi (ăn uống, di chuyển, mua sắm, giải trí), tiền mỗi ngày do backend tính. Dùng cho bảng chọn khi bấm chip "Giữ chuỗi" |
+| `POST /users/{userId}/challenge` | `{ requestId, keyword, targetDays?, dailyAmount? }` | `201 Challenge`. Bắt đầu từ hôm nay, có 1 lượt cứu chuỗi. `title` do backend ghép: "Không trà sữa" hoặc "7 ngày không trà sữa". Thiếu `dailyAmount` thì backend tính từ chi tiêu; không có dữ liệu thì `400 AMOUNT_NEEDED` |
+| `POST /users/{userId}/challenge/checkin` | `{ requestId, result: "kept" \| "missed", rescue?: boolean, day?: "today" \| "yesterday" }` | `200 Challenge` kèm `message` (câu chúc ngắn theo giọng người dùng, không gọi AI) |
+| `POST /users/{userId}/challenge/stop` | `{ requestId }` | `200 { challenge: null }` |
+
+**`Challenge`**
+
+```json
+{
+  "challengeId": "c-7f1c1f6e-…", "title": "7 ngày không trà sữa", "keyword": "trà sữa",
+  "dailyAmount": 45000, "targetDays": 7, "startDate": "2026-11-25", "endDate": "2026-12-01",
+  "phase": "running", "streak": 3, "bestStreak": 3, "heldDays": 3,
+  "savedSoFar": 135000, "savedIfComplete": 315000, "daysLeft": 4,
+  "todayStatus": "kept", "rescuesLeft": 0, "canRescueYesterday": false,
+  "days": [{ "date": "2026-11-25", "result": "kept", "amount": 45000 }, "…"],
+  "message": "Giữ chuỗi ngon lành! 🔥 3 ngày rồi đó"
+}
+```
+
+| Trường | Ghi chú |
+|---|---|
+| `phase` | `running` (còn nhận ghi nhận), `completed` (giữ đủ mọi ngày), `ended` (đã qua ngày cuối mà chưa đủ). Chuỗi không giới hạn luôn là `running` tới khi dừng |
+| `targetDays`, `endDate`, `savedIfComplete`, `daysLeft` | `null` với chuỗi không giới hạn |
+| `streak` | Số ngày giữ được liên tiếp tính tới hôm nay; hôm nay chưa ghi nhận thì tính tới hôm qua |
+| `savedSoFar` | Số ngày `kept` và `rescued` nhân `dailyAmount` (đồng). Ngày lỡ không cộng |
+| `todayStatus` | `kept` (gồm cả được cứu), `missed`, `pending` (chưa ghi nhận) |
+| `days[].result` | `kept`, `rescued`, `missed` (kể cả ngày đã qua mà quên ghi nhận), `pending` (hôm nay), `upcoming` |
+| `canRescueYesterday` | `true` khi hôm qua quên ghi nhận và còn lượt cứu: giao diện hỏi "Dùng lượt cứu chuỗi không?" khi mở app |
+| `message` | Chỉ có ở phản hồi `checkin` |
+
+**Quy tắc**
+- `targetDays` (nếu có) 3 đến 30; `dailyAmount` số nguyên đồng 1.000 đến 1.000.000; `keyword` 1 đến 40 ký tự, chỉ là dữ liệu.
+- Mỗi ngày chỉ ghi nhận **một lần**; lần sau cùng ngày không đổi gì và trả lại trạng thái hiện tại.
+- `result: "missed", rescue: true` dùng lượt cứu: ngày đó tính là `rescued`, chuỗi giữ nguyên, vẫn cộng tiền.
+- `day: "yesterday"` chỉ dùng để cứu ngày hôm qua bị quên (phải kèm `result: "missed", rescue: true`), không cứu ngày cũ hơn.
+- Giữ đủ mọi ngày thì thử thách chuyển sang `completed`; khi đó (hoặc khi `ended`, hoặc sau `stop`) mới tạo được thử thách mới.
+- Chống chạy trùng bằng `requestId` như mục 3c, và dùng chung giới hạn tần suất ghi với lời nhắc.
+
+| HTTP | `code` | Khi nào |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Sai quy tắc ở trên |
+| 404 | `USER_NOT_FOUND` | `userId` không phải tài khoản mẫu |
+| 404 | `CHALLENGE_NOT_FOUND` | `checkin` hoặc `stop` khi không có thử thách đang chạy |
+| 409 | `CHALLENGE_ALREADY_ACTIVE` | `POST` khi đang có thử thách chạy |
+| 400 | `AMOUNT_NEEDED` | Khoản tự nhập không có trong chi tiêu gần đây và không gửi `dailyAmount`: giao diện hỏi số tiền mỗi ngày rồi gửi lại |
+| 409 | `NO_RESCUE_LEFT` | Muốn cứu chuỗi khi đã hết lượt, hoặc hôm qua không cứu được |
+| 429 | `RATE_LIMITED` | Như mục 3c |
 
 ## 4. Lỗi
 

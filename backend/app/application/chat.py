@@ -16,7 +16,7 @@ from app.application.ports import (
 )
 from app.application.prompt import PromptTemplate, render_system_prompt
 from app.application.reply_filter import tidy_reply
-from app.application.tools import ToolContext
+from app.application.tools import Suggestion, ToolContext
 
 HISTORY_LIMIT = 20
 TITLE_CHARS = 40
@@ -63,6 +63,8 @@ class UserScope:
 class ChatReply:
     reply: str
     conversation_id: str
+    # Not stored with the request: a replayed duplicate answers without the card.
+    suggestion: Suggestion | None = None
 
 
 def history_turns(messages: Sequence[StoredMessage]) -> list[Turn]:
@@ -103,7 +105,7 @@ class ChatService:
         conversation_id: str | None,
         message: str,
         serious: bool,
-    ) -> str:
+    ) -> tuple[str, Suggestion | None]:
         profile = await scope.finance.get_profile()
         history: list[StoredMessage] = []
         if conversation_id is not None:
@@ -115,7 +117,7 @@ class ChatService:
         answer = await self._orchestrator.answer(
             ctx, system.blocks, history_turns(history), message
         )
-        return tidy_reply(answer.text, serious, message)
+        return tidy_reply(answer.text, serious, message), answer.suggestion
 
     async def reply(
         self, user_id: str, conversation_id: str | None, message: str, serious: bool
@@ -124,7 +126,9 @@ class ChatService:
         asked_at = self._clock.now()
         try:
             async with asyncio.timeout(self._budget):
-                text = await self._answer(user_id, scope, conversation_id, message, serious)
+                text, suggestion = await self._answer(
+                    user_id, scope, conversation_id, message, serious
+                )
         except TimeoutError as exc:
             raise ChatTimeoutError(f"no answer within {self._budget}s") from exc
 
@@ -136,4 +140,4 @@ class ChatService:
         await scope.conversations.append(
             conversation_id, StoredMessage("assistant", text, answered_at)
         )
-        return ChatReply(text, conversation_id)
+        return ChatReply(text, conversation_id, suggestion)

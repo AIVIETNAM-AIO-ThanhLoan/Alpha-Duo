@@ -111,14 +111,10 @@
           "recurring_expenses"
         ],
         "mustInclude": [
-          "6.000.000đ",
-          "800.000đ",
-          "1.500.000đ",
-          "400.000đ",
-          "700.000đ"
+          "9.400.000đ"
         ]
       },
-      "review": "Cần tool trả sẵn tổng. Nếu tool không có tổng thì liệt kê từng khoản, KHÔNG tự cộng."
+      "review": "Hỏi tổng thì trả lời tổng 9.400.000đ (có thể kể tên các khoản); không bắt buộc liệt kê từng số."
     },
     {
       "id": "recur-lan-add",

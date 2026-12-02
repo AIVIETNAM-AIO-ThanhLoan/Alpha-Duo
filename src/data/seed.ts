@@ -36,6 +36,8 @@ export interface SeedPayment {
   /** YYYY-MM-DD */
   dueDate: string;
   amount: number;
+  /** Chỉ có khi là tiền bạn bè nợ mình (đòi tiền); không có nghĩa là khoản phải trả. */
+  kind?: 'collect';
 }
 
 /** Số liệu chuẩn của một tài khoản mẫu, cùng nguồn với backend (tool runway, recurring_expenses). */

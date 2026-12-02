@@ -3,22 +3,22 @@
 Tools never get this service or its writer port: they keep the read-only FinanceReader.
 """
 
-import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
-from app.application.chat import REQUEST_BUDGET_SECONDS, ChatTimeoutError, Clock
+from app.application.chat import REQUEST_BUDGET_SECONDS, Clock
 from app.application.limits import RateLimiter
+from app.application.once import OnceRunner
 from app.application.ports import (
     FinanceReader,
     RecurringWriter,
     ReminderNotFoundError,
     RequestLedger,
 )
-from app.application.safety import IDEMPOTENCY_TTL, POLL_SECONDS
-from app.domain.models import RecurringExpense
+from app.application.safety import POLL_SECONDS
+from app.domain.models import ExpenseKind, RecurringExpense
 from app.domain.recurring import MAX_ACTIVE, check_due_date, new_expense, reschedule, shown_dates
 from app.domain.schedule import DuePayment
 
@@ -46,12 +46,14 @@ class WriteScope:
 
 
 def _dump(p: DuePayment) -> str:
-    return json.dumps([p.recur_id, p.name, p.due_date.isoformat(), p.amount])
+    return json.dumps([p.recur_id, p.name, p.due_date.isoformat(), p.amount, p.kind.value])
 
 
 def _load(text: str) -> DuePayment:
-    recur_id, name, due, amount = json.loads(text)
-    return DuePayment(recur_id, name, date.fromisoformat(due), amount)
+    # Results stored before `kind` existed have four items.
+    recur_id, name, due, amount, *rest = json.loads(text)
+    kind = ExpenseKind(rest[0]) if rest else ExpenseKind.PAY
+    return DuePayment(recur_id, name, date.fromisoformat(due), amount, kind)
 
 
 class ReminderWriteService:
@@ -72,36 +74,19 @@ class ReminderWriteService:
     async def _once(
         self, user_id: str, scope: WriteScope, key: str, work: Callable[[], Awaitable[str]]
     ) -> str:
-        """Same rules as POST /chat: replay when done, wait while running, rerun after failure.
-
-        `key` names the operation too, because the app reuses one requestId for saving and
-        deleting from the same sheet.
-        """
-        await scope.finance.get_profile()  # an unknown user must not leave any record behind
-        loop = asyncio.get_running_loop()
-        give_up_at = loop.time() + self._wait
-        while True:
-            now = self._clock.now()
-            entry = await scope.ledger.begin(key, now, now + IDEMPOTENCY_TTL)
-            if entry is None:
-                break
-            if entry.status == "done" and entry.result is not None:
-                return entry.result
-            if loop.time() >= give_up_at:
-                raise ChatTimeoutError("duplicate request is still running")
-            await asyncio.sleep(self._poll)
-        try:
-            await self._limiter.check(user_id)
-            result = await work()
-            # Inside the try: every write below can be repeated safely with the same requestId.
-            await scope.ledger.finish_with(key, result)
-        except Exception:
-            await scope.ledger.fail(key)
-            raise
-        return result
+        runner = OnceRunner(self._clock, self._limiter, self._wait, self._poll)
+        return await runner.run(user_id, scope.finance, scope.ledger, key, work)
 
     async def create(
-        self, user_id: str, request_id: str, name: str, amount: int, due: date, *, monthly: bool
+        self,
+        user_id: str,
+        request_id: str,
+        name: str,
+        amount: int,
+        due: date,
+        *,
+        monthly: bool,
+        kind: ExpenseKind = ExpenseKind.PAY,
     ) -> DuePayment:
         scope = self._scope_for(user_id)
 
@@ -109,13 +94,13 @@ class ReminderWriteService:
             # The id comes from requestId, so a rerun after a crash finds its own record.
             recur_id = f"{USER_ID_PREFIX}{request_id}"
             check_due_date(due, self._clock.today())
-            expense = new_expense(recur_id, name, amount, due, monthly=monthly)
+            expense = new_expense(recur_id, name, amount, due, monthly=monthly, kind=kind)
             existing = [e for e in await scope.finance.list_recurring() if e.active]
             if all(e.recur_id != recur_id for e in existing):
                 if len(existing) >= MAX_ACTIVE:
                     raise ReminderLimitError(user_id)
                 await scope.writer.create(expense)
-            return _dump(DuePayment(recur_id, name, due, amount))
+            return _dump(DuePayment(recur_id, name, due, amount, kind))
 
         return _load(await self._once(user_id, scope, f"{request_id}#create", work))
 
@@ -139,7 +124,7 @@ class ReminderWriteService:
             )
             await scope.writer.update(expense, edited)
             due = change.due_date or next(iter(shown), self._clock.today())
-            return _dump(DuePayment(recur_id, edited.name, due, edited.amount))
+            return _dump(DuePayment(recur_id, edited.name, due, edited.amount, edited.kind))
 
         return _load(await self._once(user_id, scope, f"{request_id}#update#{recur_id}", work))
 

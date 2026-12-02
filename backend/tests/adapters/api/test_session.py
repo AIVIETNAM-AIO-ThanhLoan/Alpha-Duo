@@ -84,6 +84,9 @@ def test_no_or_bad_token_is_401(env: Any, headers: dict[str, str]) -> None:
         ("GET", "/users/lan/reminders"),
         ("POST", "/users/lan/reminders"),
         ("DELETE", "/users/lan/reminders/gym"),
+        ("GET", "/users/lan/challenge"),
+        ("GET", "/users/lan/challenge/suggestions"),
+        ("POST", "/users/lan/challenge/checkin"),
     ],
 )
 def test_a_session_cannot_reach_another_user(env: Any, method: str, path: str) -> None:

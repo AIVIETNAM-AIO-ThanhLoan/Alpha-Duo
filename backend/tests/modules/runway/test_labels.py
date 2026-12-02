@@ -135,7 +135,7 @@ def test_good_news_does_not_trigger_the_serious_filter() -> None:
 def test_description_tells_the_model_to_copy_labels() -> None:
     tool = discover(app.modules, ["runway"])["runway"]
 
-    assert tool.version == "2.1.0"
+    assert tool.version == "2.3.0"
     assert "05/12 là một ngày trong lịch, không phải 5 ngày" in tool.description
     for name in ("paydayLabel", "brokeLabel", "shortfallLabel"):
         assert name in tool.description
