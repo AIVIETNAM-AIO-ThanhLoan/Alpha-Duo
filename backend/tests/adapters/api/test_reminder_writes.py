@@ -20,6 +20,7 @@ from app.main import build_services, create_app
 from tests.dynamo import moto_table, put_seed_items
 from tests.fakes import FixedClock, ScriptedModel
 from tests.seed_data import seed_today
+from tests.session_client import SessionClient
 
 ORIGIN = "http://localhost:5173"
 URL = "/users/minh/reminders"
@@ -65,7 +66,7 @@ def env(monkeypatch: pytest.MonkeyPatch) -> Iterator[Env]:
         settings = Settings(allowed_origins=[ORIGIN])
         clock = MovingClock(datetime(2026, 11, 25, 0, 30, tzinfo=VN_TZ))
         services = build_services(settings, table, ScriptedModel([]), clock)
-        yield Env(TestClient(create_app(settings, services)), table)
+        yield Env(SessionClient(create_app(settings, services)), table)
 
 
 def _code(response: Any) -> tuple[int, str]:
@@ -221,11 +222,11 @@ def test_bad_patch_is_refused(env: Env, bad: dict[str, Any]) -> None:
     assert _code(env.send("PATCH", f"{URL}/fuel", **bad)) == (400, "VALIDATION_ERROR")
 
 
-def test_unknown_user_is_404_and_leaves_no_record(env: Env) -> None:
+def test_unknown_user_is_401_and_leaves_no_record(env: Env) -> None:
     for method, path in (("POST", ""), ("PATCH", "/fuel"), ("DELETE", "/fuel")):
         body = {} if method == "DELETE" else {"name": "A", "amount": 1, "dueDate": "2026-11-28"}
         response = env.send(method, f"/users/nobody/reminders{path}", **body)
-        assert _code(response) == (404, "USER_NOT_FOUND")
+        assert _code(response) == (401, "UNAUTHORIZED")
     assert all(i["PK"] != "USER#nobody" for i in env.table.scan()["Items"])
 
 
@@ -267,7 +268,7 @@ def test_writes_have_their_own_rate_limit(monkeypatch: pytest.MonkeyPatch) -> No
         settings = Settings(allowed_origins=[ORIGIN])
         clock = FixedClock(datetime(2026, 11, 25, 9, 30, tzinfo=VN_TZ))
         services = build_services(settings, table, ScriptedModel([]), clock)
-        env = Env(TestClient(create_app(settings, services)), table)
+        env = Env(SessionClient(create_app(settings, services)), table)
         for n in range(10):
             assert env.add(name=f"Khoản {n}").status_code == 201
 

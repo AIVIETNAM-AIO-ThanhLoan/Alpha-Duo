@@ -12,7 +12,7 @@ from app.application.ports import RateCounter
 PER_MINUTE = 10
 PER_DAY = 200
 
-Scope = Literal["chat", "reminders"]
+Scope = Literal["chat", "reminders", "sessions"]
 
 
 class RateLimitedError(Exception):
