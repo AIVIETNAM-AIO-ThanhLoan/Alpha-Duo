@@ -40,7 +40,7 @@
       "category": "split_bill",
       "difficulty": "no_diacritics",
       "serious": false,
-      "message": "co di an cuoi voi 5 nguoi het 2 trieu, co tra truoc, moi nguoi bao nhieu con",
+      "message": "co di an cuoi 5 nguoi tinh ca co, het 2 trieu, co tra truoc, moi nguoi bao nhieu con",
       "auto": {
         "toolsCalled": ["split_bill"],
         "mustInclude": ["400.000đ", "1.600.000đ"]
