@@ -122,3 +122,27 @@ def test_unknown_kind_is_refused(env: Env) -> None:
     response = env.post("/users/minh/reminders", body | {"requestId": str(uuid4())})
 
     assert response.status_code == 400
+
+
+def test_chat_proposes_a_challenge_card_and_saves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    propose = {"action": "propose", "keyword": "trà sữa", "targetDays": 7}
+    model = ScriptedModel(
+        [
+            LlmReply((ToolCall("c1", "savings_challenge", propose),), "tool_use", 900, 20),
+            LlmReply((Text("Bấm Bắt đầu nha."),), "end_turn", 1100, 40),
+        ]
+    )
+    with moto_table(monkeypatch) as table:
+        put_seed_items(table)
+        settings = Settings(allowed_origins=[ORIGIN], enabled_tools=["savings_challenge"])
+        clock = MovingClock(datetime(2026, 11, 25, 0, 30, tzinfo=VN_TZ))
+        client = TestClient(create_app(settings, build_services(settings, table, model, clock)))
+        body = {"userId": "minh", "message": "thử 7n ko ts", "requestId": str(uuid4())}
+
+        reply = client.post("/chat", json=body, headers={"Origin": ORIGIN}).json()
+
+        card = reply["suggestedChallenge"]
+        assert (card["title"], card["targetDays"]) == ("7 ngày không trà sữa", 7)
+        assert card["savedIfComplete"] == card["dailyAmount"] * 7
+        assert "suggestedReminder" not in reply
+        assert client.get("/users/minh/challenge").json() == {"challenge": None}

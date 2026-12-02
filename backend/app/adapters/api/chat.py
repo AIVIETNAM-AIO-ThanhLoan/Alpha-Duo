@@ -2,7 +2,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
-from app.adapters.api.schemas import ChatRequest, ChatResponse, SuggestedReminderOut
+from app.adapters.api.schemas import (
+    ChatRequest,
+    ChatResponse,
+    SuggestedChallengeOut,
+    SuggestedReminderOut,
+)
 from app.application.safety import GuardedChat
 
 router = APIRouter()
@@ -29,4 +34,5 @@ async def chat(body: ChatRequest, service: ChatServiceDep) -> ChatResponse:
         conversation_id=result.conversation_id,
         request_id=body.request_id,
         suggested_reminder=SuggestedReminderOut.of(result.suggestion),
+        suggested_challenge=SuggestedChallengeOut.of(result.suggestion),
     )

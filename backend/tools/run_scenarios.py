@@ -38,6 +38,7 @@ from app.adapters.model_factory import bedrock_model, deepseek_model
 from app.adapters.prompts import read_system_prompt
 from app.application.llm import LanguageModel, LanguageModelError
 from app.application.orchestrator import MAX_TOOL_ROUNDS, Orchestrator
+from app.application.ports import ChallengeRecord
 from app.application.prompt import render_system_prompt
 from app.application.registry import discover
 from app.application.reply_filter import tidy_reply
@@ -108,6 +109,9 @@ class SeedFinance:
     async def list_reminders(self) -> list[Reminder]:
         return list(self._reminders)
 
+    async def latest_challenge(self) -> ChallengeRecord | None:
+        return None  # nobody in the seed data has a savings challenge
+
     async def list_transactions(self, start: date, end: date) -> list[Transaction]:
         return [t for t in self._txs if start <= t.local_date <= end]
 
@@ -134,7 +138,8 @@ async def run(
     expected = json.loads((SCRIPTS / "seed-expectations.json").read_text(encoding="utf-8"))
     today = date.fromisoformat(expected["today"])
     orchestrator = Orchestrator(
-        model, discover(tool_modules, ["runway", "recurring_expenses", "split_bill"])
+        model,
+        discover(tool_modules, ["runway", "recurring_expenses", "split_bill", "savings_challenge"]),
     )
     template = read_system_prompt("v1")
     results: list[Result] = []

@@ -221,6 +221,19 @@ Vì vậy lưu rồi xoá bằng cùng một `requestId` là hai bản ghi khác
 - Gửi lại một `requestId` đã có kết quả không bị đếm. Yêu cầu đã qua bước kiểm tra đầu vào rồi mới lỗi (ví dụ `404 REMINDER_NOT_FOUND`, quá 50 khoản, ngày trước hôm nay) vẫn bị đếm. `404 USER_NOT_FOUND` thì không.
 - Ngày và phút ở đây theo giờ thật, không theo `DEMO_TODAY`.
 
+### 2.8. Thử thách tiết kiệm (`CHALLENGE`)
+
+Hai loại bản ghi, cùng tiền tố `CHALLENGE#` nên một truy vấn đọc được cả thử thách và các ngày của nó.
+
+| Bản ghi | SK | Thuộc tính |
+|---|---|---|
+| Thử thách | `CHALLENGE#<challengeId>` | `entityType = CHALLENGE`, challengeId (`c-<requestId>`), title, keyword (chữ người dùng chọn, chỉ là dữ liệu), dailyAmount (đồng), targetDays (3–30, không có với chuỗi không giới hạn), startDate (`YYYY-MM-DD`), status (`active` \| `completed` \| `stopped`), rescuesLeft (mặc định 1), rescuedDays (tập ngày đã cứu, để cứu lại cùng ngày không trừ lượt lần hai), createdAt |
+| Ngày ghi nhận | `CHALLENGE#<challengeId>#DAY#<YYYY-MM-DD>` | `entityType = CHALLENGE_DAY`, challengeId, day, result (`kept` \| `missed` \| `rescued`), requestId, createdAt |
+
+- Mỗi ngày chỉ có một bản ghi (`attribute_not_exists(SK)`); ngày đã qua mà không có bản ghi được tính là lỡ.
+- Chỉ API ghi; tool `savings_challenge` chỉ đọc qua `FinanceReader.latest_challenge()`.
+- Dừng thử thách là đổi `status = stopped`, không xoá bản ghi.
+
 ## 3. Các truy vấn chính
 
 Tất cả đều là `Query` theo `PK`, không cần `Scan` hay GSI.
@@ -268,6 +281,8 @@ Quyền DynamoDB tối thiểu cho từng tool (quy tắc an toàn số 3 trong 
 | `runway` | PROFILE, RECUR, TX | – |
 | `recurring_expenses` | RECUR, REMIND | – |
 | `split_bill` | – (chỉ tính từ số người dùng nói, gợi ý lời nhắc qua `/chat`) | – |
+| `savings_challenge` | TX (`note`, `merchant` để gợi ý khoản), CHALLENGE | – (chỉ soạn bản nháp qua `/chat`) |
+| API thử thách | PROFILE, CHALLENGE | CHALLENGE, REQ, RATE |
 | `reminders` (giai đoạn 2) | RECUR, REMIND | REMIND (`status`) |
 | `profile` (giai đoạn 2) | PROFILE, MSG | PROFILE (`writingStyle`, `spendingHabits`, `recentMood`) |
 | Lớp API (`/chat`) | PROFILE (điền prompt), CONV, MSG | CONV, MSG |

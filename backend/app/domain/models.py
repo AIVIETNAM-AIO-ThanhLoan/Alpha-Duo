@@ -112,6 +112,9 @@ class Transaction:
     amount: int
     category: str
     recur_id: str | None = None
+    # Where and what, as recorded; may contain user text: data only.
+    merchant: str | None = None
+    note: str | None = None
 
     def __post_init__(self) -> None:
         _require_non_negative(self.amount)

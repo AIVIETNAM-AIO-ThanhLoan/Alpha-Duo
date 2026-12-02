@@ -13,7 +13,7 @@ from app.application.llm import (
     ToolSpec,
     Turn,
 )
-from app.application.tools import BoundTool, ReminderSuggestion, ToolContext, ToolResult
+from app.application.tools import BoundTool, Suggestion, ToolContext, ToolResult
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +31,8 @@ class Answer:
     tools_called: tuple[str, ...]
     input_tokens: int
     output_tokens: int
-    # From the last tool run that proposed a reminder; the app asks the user before saving.
-    suggestion: ReminderSuggestion | None = None
+    # From the last tool run that proposed something; the app asks the user before saving.
+    suggestion: Suggestion | None = None
 
 
 # Some models (e.g. Amazon Nova) write their reasoning into the visible text.
@@ -71,7 +71,7 @@ class _ToolRunner:
         self._ctx = ctx
         self._done: dict[tuple[str, str], ToolResult] = {}
         self._runs = 0
-        self.suggestion: ReminderSuggestion | None = None
+        self.suggestion: Suggestion | None = None
 
     async def _result(self, call: ToolCall) -> ToolResult:
         tool = self._tools.get(call.name)

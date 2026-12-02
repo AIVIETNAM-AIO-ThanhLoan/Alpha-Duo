@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from app.application.llm import LlmReply, ToolSpec, Turn
-from app.application.ports import StoredMessage
+from app.application.ports import ChallengeRecord, StoredMessage
 from app.application.tools import ToolContext
 from app.domain.models import Profile, RecurringExpense, Reminder, Transaction
 from tests.seed_data import SeedUser, seed_today, seed_user
@@ -12,8 +12,9 @@ from tests.seed_data import SeedUser, seed_today, seed_user
 class InMemoryFinance:
     """FinanceReader backed by one sample user."""
 
-    def __init__(self, user: SeedUser) -> None:
+    def __init__(self, user: SeedUser, challenge: ChallengeRecord | None = None) -> None:
         self._user = user
+        self.challenge = challenge
 
     async def get_profile(self) -> Profile:
         return self._user.profile
@@ -26,6 +27,9 @@ class InMemoryFinance:
 
     async def list_transactions(self, start: date, end: date) -> list[Transaction]:
         return [t for t in self._user.transactions if start <= t.local_date <= end]
+
+    async def latest_challenge(self) -> ChallengeRecord | None:
+        return self.challenge
 
 
 def seed_context(user_id: str) -> ToolContext:
